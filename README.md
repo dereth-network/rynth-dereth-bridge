@@ -33,16 +33,19 @@ The package's own README (`bridge/package/README.md`) lists its settings.
 
 ## How a release is made
 
-`.github/workflows/release.yml`, every six hours and by hand:
+A release starts from a tag, `<Rynth release>-<n>`, made where this repository is kept: GitHub's copy is a
+mirror and never makes a tag of its own.
 
-1. finds the author's newest Rynth release. Each one is a commit on the main branch of
-   [RynthCore](https://github.com/tombohar/RynthCore) and
+1. **The tag.** `.forgejo/workflows/rynth-tag.yml`, every hour, finds the author's newest Rynth release. Each
+   one is a commit on the main branch of [RynthCore](https://github.com/tombohar/RynthCore) and
    [RynthSuite](https://github.com/tombohar/RynthSuite) whose subject ends "release <n>"
-   (`scripts/rynth.sh`). If a release here already has it, the run stops;
-2. fetches both at that release, applies the patches in `bridge/patches` (a patch that doesn't
+   (`scripts/rynth.sh`). When no tag starts with it, it tags `main` `<Rynth release>-1`. A fix to this
+   repository is released by tagging the next number by hand. The mirror carries the tag to GitHub.
+2. **The build.** `.github/workflows/release.yml`, when the tag arrives (or by hand, for a tag with no
+   release yet), fetches both at that tag's Rynth release, applies the patches in `bridge/patches` (a patch that doesn't
    apply stops the run and names the patch), checks that the release's plugin API is one the bridge
    serves, and builds and tests the package (`bridge/build.ps1`);
-3. releases it as `<Rynth release>-<n>`, such as `2026.12.13.1-1`, with:
+3. **The release,** on the tag, such as `2026.12.13.1-1`, with:
    - the package's zip and its SHA-256;
    - `plugins.json`, the plugin list naming that zip;
    - `pins`, the Rynth releases it was built against.
@@ -59,12 +62,11 @@ than the last: `year.(month*100+day).(count*100+n)`. `2026.12.13.1-2` is `2026.1
 A failed run shows three ways:
 - the run is red, with the reason at the top of its summary page (for a patch, which one, and where it
   no longer fits);
-- GitHub mails a failed scheduled run to whoever made the workflow, or last changed its schedule;
+- GitHub mails a failed run to whoever its notification settings name (for a tag's run, the tag's pusher on GitHub, the mirror's account);
 - the run opens an issue here, "The release build failed", or comments on the one still open.
   Watch this repository (Custom: Issues) to have it mailed to you.
 
-Close the issue once a run succeeds. GitHub turns a schedule off after 60 days without a commit to a
-public repository, and says so by mail; Actions > Release > Enable workflow turns it back on.
+Close the issue once a run succeeds; Actions > Release > Run workflow with the tag tries it again.
 
 ## RynthLink
 

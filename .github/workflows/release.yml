@@ -1,28 +1,24 @@
-# Builds the Rynth Dereth Bridge for each new Rynth release and publishes it as a release of this
+# Builds the Rynth Dereth Bridge for one Rynth release and publishes it as a release of this
 # repository: the package's zip, and plugins.json, the plugin list Dereth's own list includes from
 # https://github.com/<this repository>/releases/latest/download/plugins.json.
 #
-# Every six hours, and by hand (Actions > Release > Run workflow), it finds the author's newest Rynth
-# release (scripts/rynth.sh pins). When a release of this repository already has it, it stops there.
-# Otherwise it builds that release with this repository's patches, tests it, and releases it as
-# <Rynth release>-<n>. Whatever fails fails the run: a red run with the reason on its summary page,
-# GitHub's mail of a failed run, and an issue here, "The release build failed" (README.md, "When a
-# build fails").
+# This repository is a mirror, so it never makes a tag: each release starts from a tag made in the
+# repository it mirrors, <Rynth release>-<n> such as 2026.12.13.1-3 (that repository's rynth-tag
+# workflow tags each new Rynth release; a fix here is released by tagging the next number). When the
+# tag arrives, this builds that Rynth release with the patches at the tagged commit, tests it, and
+# releases it on the tag. Run by hand, it builds a tag that has no release yet, as after a failed
+# run. Whatever fails fails the run: a red run with the reason on its summary page, GitHub's mail of
+# a failed run, and an issue here, "The release build failed" (README.md, "When a build fails").
 name: Release
 
 on:
-  schedule:
-    - cron: '23 */6 * * *'
+  push:
+    tags: ['*-*']
   workflow_dispatch:
     inputs:
-      rynth:
-        description: A Rynth release to build, such as 2026.12.13.1 (empty for the newest)
-        required: false
-        default: ''
-      again:
-        description: Release it again even when a release here has it (after a fix to this repository)
-        type: boolean
-        default: false
+      tag:
+        description: A tag with no release yet, such as 2026.12.13.1-3
+        required: true
 
 permissions:
   contents: write
@@ -49,29 +45,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Find the Rynth release to build
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
-          WANT: ${{ inputs.rynth }}
-          AGAIN: ${{ inputs.again }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          newest="$(bash scripts/rynth.sh pins | sed -n 's/^rynthcore = //p')"
-          bash scripts/rynth.sh pins ${WANT:+"$WANT"} > "$RUNNER_TEMP/pins"
-          core="$(sed -n 's/^rynthcore = //p' "$RUNNER_TEMP/pins")"
-          suite="$(sed -n 's/^rynthsuite = //p' "$RUNNER_TEMP/pins")"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="$INPUT_TAG"; fi
+          core="${tag%-*}"
+          n="${tag##*-}"
+          if [ "$core" = "$tag" ] || ! [[ "$n" =~ ^[0-9]+$ ]]; then
+            echo "::error title=The tag::$tag is not <Rynth release>-<n>"
+            exit 1
+          fi
+          git rev-parse -q --verify "refs/tags/$tag" > /dev/null || git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null \
+            || { echo "::error title=The tag::there is no tag $tag here"; exit 1; }
           echo "rynth=$core" >> "$GITHUB_OUTPUT"
-          # This repository's releases of it: <core>-<n>.
-          n="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
-            | awk -F- -v c="$core" '$1 == c && NF == 2 && $2 ~ /^[0-9]+$/ && $2 + 0 > m { m = $2 + 0 } END { if (m) print m }')"
-          if [ -n "$n" ] && [ "$AGAIN" != true ]; then
-            echo "Rynth $core is released here already, as $core-$n: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$tag has a release already: nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "build=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          tag="$core-$(( ${n:-0} + 1 ))"
+          newest="$(bash scripts/rynth.sh pins | sed -n 's/^rynthcore = //p')"
+          bash scripts/rynth.sh pins "$core" > "$RUNNER_TEMP/pins"
+          suite="$(sed -n 's/^rynthsuite = //p' "$RUNNER_TEMP/pins")"
           {
             echo "build=true"
             echo "tag=$tag"
@@ -142,7 +142,7 @@ jobs:
             echo '```'
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "$zip" "$zip.sha256" out/plugins.json out/pins \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Rynth Dereth Bridge $TAG" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Rynth Dereth Bridge $TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST"
           echo "Released $TAG: $(basename "$zip"), $(cut -d' ' -f1 "$zip.sha256")." >> "$GITHUB_STEP_SUMMARY"
 

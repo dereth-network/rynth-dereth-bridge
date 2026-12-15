@@ -1,0 +1,55 @@
+name: rynth-tag
+
+# Tags each new Rynth release here, so that a release of this repository always starts from a tag
+# made on this forge. The mirror carries the tag to GitHub, whose Release workflow builds and
+# publishes it there: GitHub, a mirror, never makes a tag of its own.
+#
+# Every hour, and by hand, it finds the author's newest Rynth release (scripts/rynth.sh pins). When
+# no tag here starts with it, it tags this repository's main <Rynth release>-1. A fix to this
+# repository is released by tagging the next number (<Rynth release>-<n+1>) by hand.
+#
+# A runner declares the label `poll` and runs the job directly on its machine, in a shell, with bash
+# and git on its PATH. The job only reads github.com and pushes one tag here; it builds nothing.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: rynth-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: poll
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Tag the newest Rynth release
+        env:
+          TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # The token goes only to this forge (the header is scoped to its address), never to
+          # github.com, and reaches git through its environment: never a command line or a config file.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$SERVER/.extraHeader"
+          GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          git clone -q --depth 1 --branch main "$SERVER/$REPOSITORY.git" "$work/repo"
+          cd "$work/repo"
+          newest="$(bash scripts/rynth.sh pins | sed -n 's/^rynthcore = //p')"
+          test -n "$newest"
+          have="$(git ls-remote --tags origin | sed -n 's#.*refs/tags/##p' | grep -v '\^{}$' | awk -v p="$newest-" 'index($0, p) == 1' | head -1 || true)"
+          if [ -n "$have" ]; then
+            echo "Rynth $newest is tagged here already, as $have: nothing to do."
+            exit 0
+          fi
+          git -c user.name=kazin -c user.email=kazin@dereth.network tag "$newest-1" HEAD
+          git push -q origin "refs/tags/$newest-1"
+          echo "Tagged $newest-1 on main ($(git rev-parse --short HEAD)) for Rynth $newest."
