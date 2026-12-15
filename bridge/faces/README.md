@@ -22,8 +22,10 @@ face; its work is in those two.
   `bridge/faces/generator/run.sh`. It needs only `dotnet`, on any OS.
 - **Switch it on:** the sidecar's config, with `"draw": true`, names the faces that open at the start, by each
   face's class name less "Face": `"faces": ["Radar", "Tracker"]`. The bridge opens none at the start.
-  Any face named turns them all on: the rest open by command. Each opens in a window of its own, the first at
-  (40, 40), each next 30 further down and right; what a face's registration adds beside it (the RynthNav arrow,
+  Any face named turns them all on: the rest open by command. Each opens in a window of its own, where the engine
+  would first put it (a script window's own spot, its corner, the middle), else at (40, 40), 30 further down and
+  right for each other face open; and every window, the plugins' own too, is kept on the screen (pulled in when it
+  doesn't fit, back to its place when it does). What a face's registration adds beside it (the RynthNav arrow,
   Monster Detail beside Damage) opens when asked.
 - **Open and close them:** with the faces on, RynthCore's own `/rc` commands work as in the engine, typed by
   the player or invoked by a plugin: `/rc ui list`, `/rc ui open|close|toggle <panel>` (or `/rc panels`),

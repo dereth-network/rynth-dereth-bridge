@@ -30,6 +30,9 @@ public static partial class FacesHost
         public int Index;
         public bool Open;
         public bool Failed;
+        /// <summary>Where its window belongs, and the size it was last drawn at.</summary>
+        public readonly WindowPlace Place = new();
+        public Vector2? Size;
     }
 
     private static readonly Dictionary<string, Face> Faces = new(StringComparer.OrdinalIgnoreCase);
@@ -51,7 +54,10 @@ public static partial class FacesHost
     /// <summary>Client pixels per logical unit.</summary>
     public static float FontScale { get; set; } = 1f;
 
-    /// <summary>Where the first face's window opens; each next one 30 down and right.</summary>
+    /// <summary>
+    /// Where a face's window first opens when it names no place of its own: here with no other face open, each
+    /// other one open moving it 30 down and right (the engine's cascade). It is drawn on the screen wherever it is.
+    /// </summary>
     public static Vector2 FirstAt { get; set; } = new(40, 40);
 
     /// <summary>
@@ -364,7 +370,10 @@ public static partial class FacesHost
             }
         }
         Vector2 min = (f.Instance.MinSize ?? f.Spec.MinSize) * FontScale;
-        ImGui.SetNextWindowPos(FirstAt + new Vector2(30, 30) * f.Index, ImGuiCond.FirstUseEver);
+        Vector2 lastSize = f.Size ?? Vector2.Max(f.Spec.DefaultSize * FontScale, min);
+        // Where it first opens, as the engine places a panel; then on the screen, wherever it belongs.
+        if (!f.Place.IsSet) f.Place.SetHome(FirstHome(f, lastSize));
+        if (f.Place.Before(lastSize, ImGui.GetIO().DisplaySize) is { } at) ImGui.SetNextWindowPos(at);
         ImGui.SetNextWindowSize(Vector2.Max(f.Spec.DefaultSize * FontScale, min), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(min, new Vector2(float.MaxValue, float.MaxValue));
         if (Pending.Remove(f.Title, out var asked))
@@ -387,6 +396,8 @@ public static partial class FacesHost
             if (PendingDrag != Vector2.Zero) ImGui.SetWindowPos(ImGui.GetWindowPos() + PendingDrag);
         }
         PendingDrag = Vector2.Zero;
+        f.Place.After(ImGui.GetWindowPos());
+        f.Size = ImGui.GetWindowSize();
         ImGui.End();
         if (!open)
         {
@@ -394,6 +405,32 @@ public static partial class FacesHost
             // The Classic window's close is the Modern look, as the engine's dashboard has it.
             if (f.Title == ClassicFace.Title) RynthAiDashboardState.SetClassic(false);
         }
+    }
+
+    /// <summary>
+    /// Where a face's window first opens (client px), in the engine's order: the face's own first spot (a script
+    /// window's), its corner of the screen, the middle of the screen, else the cascade from <see cref="FirstAt"/>
+    /// by how many other faces are open.
+    /// </summary>
+    private static Vector2 FirstHome(Face f, Vector2 size)
+    {
+        Vector2 display = ImGui.GetIO().DisplaySize;
+        bool known = display.X > 1 && display.Y > 1;
+        if (f.Spec.DefaultPos is { } pos) return pos * FontScale;
+        if (known && f.Spec.OpenCorner != PanelCorner.None)
+        {
+            float m = 8f * FontScale;
+            PanelCorner c = f.Spec.OpenCorner;
+            float x = c is PanelCorner.TopRight or PanelCorner.BottomRight ? display.X - size.X - m
+                : c is PanelCorner.Top or PanelCorner.Bottom ? (display.X - size.X) * 0.5f : m;
+            float y = c is PanelCorner.BottomLeft or PanelCorner.BottomRight or PanelCorner.Bottom ? display.Y - size.Y - m : m;
+            return Vector2.Max(Vector2.Zero, new Vector2(x, y));
+        }
+        if (known && f.Spec.OpenCentered) return Vector2.Max(Vector2.Zero, (display - size) * 0.5f);
+        int others = 0;
+        foreach (Face o in Faces.Values)
+            if (o != f && o.Open && !o.Failed && o.Place.IsSet) others++;
+        return FirstAt + new Vector2(30, 30) * others;
     }
 
     // ── script windows (API v71) ──────────────────────────────────────────

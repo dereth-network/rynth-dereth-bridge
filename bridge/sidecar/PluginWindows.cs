@@ -43,6 +43,7 @@ public sealed partial class PluginWindows : IDisposable
     private readonly Queue<(string Op, PluginValue Args)> _waiting = new();
     private readonly List<Surface> _surfaces;
     private readonly Dictionary<Surface, Vector2> _sizes = new();
+    private readonly Dictionary<Surface, WindowPlace> _places = new();
     private readonly HashSet<Surface> _givenUp = new();
     private PluginHost? _plugins;
     private readonly bool _faces;
@@ -221,7 +222,15 @@ public sealed partial class PluginWindows : IDisposable
         {
             if (_givenUp.Contains(s) || IsHostedSurface(s)) continue;
             Vector2 size = _sizes.TryGetValue(s, out Vector2 known) ? known : FirstSize;
-            ImGui.SetNextWindowPos(s.At, ImGuiCond.FirstUseEver);
+            // At its configured place, kept on the screen.
+            if (!_places.TryGetValue(s, out WindowPlace? place))
+            {
+                place = new WindowPlace();
+                place.SetHome(s.At);
+                _places[s] = place;
+            }
+            // (Until the surface says its size, only its corner is kept on the screen.)
+            if (place.Before(_sizes.ContainsKey(s) ? size : Vector2.Zero, ImGui.GetIO().DisplaySize) is { } at) ImGui.SetNextWindowPos(at);
             ImGui.SetNextWindowSize(size, ImGuiCond.Always);
             // The surface draws the whole window, frame included: no padding or border of ours, so
             // nothing of it is clipped away.
@@ -234,6 +243,7 @@ public sealed partial class PluginWindows : IDisposable
             (float W, float H) want;
             try { drawn = _plugins.RenderEmbed(s.Plugin, s.Name, size.X, size.Y, out want); }
             finally { FacesHost.PluginDrawing = null; }
+            place.After(ImGui.GetWindowPos());
             ImGui.End();
             if (drawn == 1 && want.W >= 1 && want.H >= 1) _sizes[s] = new Vector2(want.W, want.H);
             if (drawn == -2)

@@ -217,6 +217,80 @@ public sealed class WindowsTests
     }
 
     /// <summary>
+    /// A window is drawn at its home pulled onto the screen, as the engine keeps its panels: a home off the
+    /// screen is drawn at its edge, a display that shrinks pulls it in and one that grows lets it go back, and a
+    /// move (the player's drag) is its new home.
+    /// </summary>
+    [Fact]
+    public void A_window_is_drawn_at_its_home_pulled_onto_the_screen()
+    {
+        var place = new RynthCore.Faces.WindowPlace();
+        Assert.Null(place.Before(new(300, 200), new(800, 600)));   // no home yet: wherever ImGui puts it
+        place.SetHome(new(610, 610));
+        Assert.Equal(new System.Numerics.Vector2(500, 400), place.Before(new(300, 200), new(800, 600)));
+        place.After(new(500, 400));
+        Assert.Null(place.Before(new(300, 200), new(800, 600)));   // drawn there already
+        Assert.Equal(new System.Numerics.Vector2(610, 610), place.Before(new(300, 200), new(1280, 960)));   // it fits again
+        place.After(new(610, 610));
+        Assert.Equal(new System.Numerics.Vector2(340, 280), place.Before(new(300, 200), new(640, 480)));
+        place.After(new(340, 280));
+        // Dragged: that is its home now, kept on the screen.
+        place.After(new(100, 120));
+        Assert.Equal(new System.Numerics.Vector2(100, 120), place.Home);
+        Assert.Null(place.Before(new(300, 200), new(640, 480)));
+        // Bigger than the screen: its top left corner.
+        Assert.Equal(System.Numerics.Vector2.Zero, place.Before(new(900, 700), new(640, 480)));
+    }
+
+    /// <summary>
+    /// Every face the bridge registers opens on an 800x600 screen, whichever is opened and however many are
+    /// registered before it: the first at (40, 40), each next by how many are open (the engine's cascade), and
+    /// kept on the screen when the screen gets smaller. A script window opens at its own first spot.
+    /// </summary>
+    [Fact]
+    public void Every_face_opens_on_the_screen()
+    {
+        string[] all = { "Meta", "Nav", "LootEditor", "Damage", "Items", "ItemTool", "Lua", "Tracker", "Settings", "Radar",
+            "DungeonMap", "RynthNav", "WorldMap", "MiniMap", "Chat", "Skills", "Inventory", "ItemCount" };
+        using var rig = new FacesRig(all);
+        foreach (string title in rig.Windows.Faces) RynthCore.Faces.FacesHost.Close(title);
+        // The last face the bridge names (Item Count), and the Tracker: small ones that name no place of their own.
+        string last = rig.Windows.Faces[^2], lastButOne = "Tracker";
+        Assert.True(rig.Windows.Faces.Count >= 18);
+        RynthCore.Faces.FacesHost.Open(last);
+        rig.Frames(3);
+        float[] r = rig.Rect(last);
+        Assert.Equal(40, r[0], 3f);
+        Assert.Equal(40, r[1], 3f);
+        RynthCore.Faces.FacesHost.Open(lastButOne);
+        rig.Frames(3);
+        r = rig.Rect(lastButOne);
+        Assert.Equal(70, r[0], 3f);
+        Assert.Equal(70, r[1], 3f);
+
+        // Every face open at once: each on the 800x600 screen.
+        foreach (string title in rig.Windows.Faces) RynthCore.Faces.FacesHost.Open(title);
+        rig.Frames(3);
+        foreach (string title in rig.Windows.Faces)
+        {
+            if (!rig.Host.Windows().Any(w => w["id"].AsInt64() == FrameEncoder.WindowId(RynthCore.Faces.FacesHost.WindowName(title)))) continue;
+            r = rig.Rect(title);
+            Assert.True(r[0] >= -3 && r[1] >= -3 && r[0] + r[2] <= 803 && r[1] + r[3] <= 603, $"{title} at {string.Join(", ", r)}");
+        }
+
+        // A smaller screen pulls them onto it.
+        rig.Windows.Handle("ui.immediate.screen", PluginValue.Map(
+            ("width", PluginValue.From(640.0)), ("height", PluginValue.From(480.0)), ("scale", PluginValue.From(1.0))));
+        rig.Frames(3);
+        foreach (string title in rig.Windows.Faces)
+        {
+            if (!rig.Host.Windows().Any(w => w["id"].AsInt64() == FrameEncoder.WindowId(RynthCore.Faces.FacesHost.WindowName(title)))) continue;
+            r = rig.Rect(title);
+            Assert.True(r[0] >= -3 && r[1] >= -3 && (r[0] + r[2] <= 643 || r[0] <= 3) && (r[1] + r[3] <= 483 || r[1] <= 3), $"{title} at {string.Join(", ", r)}");
+        }
+    }
+
+    /// <summary>
     /// RynthCore's faces in the sidecar, over the stand-in RynthAi (bridge/tests/fakeai): the faces named open
     /// in windows of their own and step and draw each frame.
     /// </summary>
@@ -278,9 +352,9 @@ public sealed class WindowsTests
             }
             foreach (var frame in fx.Frames.Take(count)) fx.Feed(frame);
             Requests = fx.Requests;
-            var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = Logged.Add };
+            var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = Note };
             Context = ctx;
-            Windows = new PluginWindows(Host.Send, surfaces, faces) { Log = Logged.Add };
+            Windows = new PluginWindows(Host.Send, surfaces, faces) { Log = Note };
             Plugins = new PluginHost(ctx)
             {
                 ImGuiContext = Windows.Context, RenderSettingsDrawer = Windows.SettingsDrawer, GetIconTexture = Windows.IconTexture,
@@ -291,6 +365,18 @@ public sealed class WindowsTests
             Windows.Attach(Plugins, () => PluginWindows.PoseOf(fx.World.PlayerObject?.Position));
             Windows.Handle("ui.immediate.screen", PluginValue.Map(
                 ("width", PluginValue.From(800.0)), ("height", PluginValue.From(600.0)), ("scale", PluginValue.From(1.0))));
+        }
+
+        /// <summary>A log line: a face's loader can log from a thread of its own.</summary>
+        private void Note(string line)
+        {
+            lock (Logged) Logged.Add(line);
+        }
+
+        /// <summary>The log lines so far, read while a loader may still be logging.</summary>
+        public List<string> LoggedNow()
+        {
+            lock (Logged) return Logged.ToList();
         }
 
         /// <summary>Frames, each after a plugin tick, as the sidecar runs them.</summary>
@@ -1289,9 +1375,9 @@ public sealed class WindowsTests
             new[] { RynthCore.Headless.Session.SessionState.EnteringWorld, RynthCore.Headless.Session.SessionState.InWorld });
         Assert.Equal(0u, rig.Plugins.Context.World.Player.Id);
         var frames = Task.Run(() => rig.Frames(10));
-        Assert.True(frames.Wait(TimeSpan.FromSeconds(30)), $"{face}: the frames never came back in pregame\n" + string.Join("\n", rig.Logged.Distinct().Take(30)));
+        Assert.True(frames.Wait(TimeSpan.FromSeconds(30)), $"{face}: the frames never came back in pregame\n" + string.Join("\n", rig.LoggedNow().Distinct().Take(30)));
         Assert.True(rig.Host.Windows().Count > 0);
-        Assert.DoesNotContain(rig.Logged, l => l.StartsWith("[faces] ") && l.Contains("Draw:"));
+        Assert.DoesNotContain(rig.LoggedNow(), l => l.StartsWith("[faces] ") && l.Contains("Draw:"));
     }
 
     /// <summary>

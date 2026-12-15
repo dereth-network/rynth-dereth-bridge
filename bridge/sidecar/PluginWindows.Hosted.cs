@@ -36,6 +36,8 @@ public sealed partial class PluginWindows
         // fitHeight: the height the plugin last drew, the text size factor and width it was fitted at.
         public float ContentHeight, FitK, FitWidth;
         public Vector2 Shown, ShownAt;
+        /// <summary>Where it belongs; it is drawn there pulled onto the screen.</summary>
+        public readonly WindowPlace Place = new();
     }
 
     /// <summary>A window the manifests ask for: whether it is open, and where and how big it was last drawn.</summary>
@@ -122,9 +124,16 @@ public sealed partial class PluginWindows
             min.X *= k;
             if (h.ContentHeight > 0) min.Y = h.ContentHeight;
         }
-        if (h.At is { } at) ImGui.SetNextWindowPos(at, ImGuiCond.FirstUseEver);
-        else if (WindowManifest.CornerPlace(d.Corner, Vector2.Max(d.Size, min), ImGui.GetIO().DisplaySize) is { } corner)
-            ImGui.SetNextWindowPos(corner, ImGuiCond.FirstUseEver);
+        // Where it first goes (its configured place, else its corner, else ImGui's own first spot), and on the
+        // screen wherever it belongs.
+        if (!h.Place.IsSet)
+        {
+            if (h.At is { } at) h.Place.SetHome(at);
+            else if (WindowManifest.CornerPlace(d.Corner, Vector2.Max(d.Size, min), ImGui.GetIO().DisplaySize) is { } corner)
+                h.Place.SetHome(corner);
+        }
+        if (h.Place.Before(h.Shown.X > 0 ? h.Shown : Vector2.Max(d.Size, min), ImGui.GetIO().DisplaySize) is { } place)
+            ImGui.SetNextWindowPos(place);
         ImGui.SetNextWindowSize(Vector2.Max(d.Size, min), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(min, new Vector2(float.MaxValue, float.MaxValue));
         if (d.FitHeight && h.ContentHeight > 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
@@ -172,6 +181,7 @@ public sealed partial class PluginWindows
             h.ShownAt = ImGui.GetWindowPos();
         }
         _pendingDrag = Vector2.Zero;
+        h.Place.After(ImGui.GetWindowPos());
         ImGui.End();
         if (!open)
             lock (_hostedSync) h.Open = false;
