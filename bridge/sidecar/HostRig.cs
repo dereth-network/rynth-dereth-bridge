@@ -110,6 +110,18 @@ public sealed class HostRig : IDisposable
 
     public void Note(string s) => _log?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {s}");
 
+    /// <summary>
+    /// The player's account, once the source knows it (the character list, or the host's session.info): what the
+    /// plugins' GetAccountName answers from then on, as the engine reads the client's. The config's stands in until
+    /// then. RynthInventory files each character under it.
+    /// </summary>
+    public void AccountIs(string account)
+    {
+        if (account.Length == 0 || account == Context.AccountName) return;
+        Note($"[host] the account is \"{account}\"");
+        Context.AccountName = account;
+    }
+
     /// <summary>Ask the run to finish: its end commands, then Finished.</summary>
     public void Stop() => _stopping = true;
 

@@ -88,6 +88,15 @@ public sealed class FedSession : IWorldSource
         if (WorldName.Length == 0 && !string.IsNullOrWhiteSpace(world)) WorldName = world.Trim();
     }
 
+    /// <summary>
+    /// The account the player logged in with, as the host knows it (session.info's), for a sidecar that attached
+    /// after the character list named it. Kept only while the stream hasn't named it.
+    /// </summary>
+    public void HostAccount(string? account)
+    {
+        if (Account.Length == 0 && !string.IsNullOrWhiteSpace(account)) Account = account.Trim();
+    }
+
     /// <summary>The host's world.picked: the player picked <paramref name="obj"/> in the world for the plugins.</summary>
     public void Picked(uint obj) => WorldPicked?.Invoke(obj);
 

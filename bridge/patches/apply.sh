@@ -78,6 +78,8 @@
 #                                The bridge sets it from the install's own PluginShared
 #   0027-plugin-file-share.patch a plugin's file (and its .pdb) is opened as the engine opens it, shared for writing and
 #                                deleting, so an update can rename or replace it even while it loads
+#   0028-account-name.patch      the host context's account name (GetAccountName) can be set after it is made: the
+#                                sidecar learns the player's account from the client once it knows it
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$here/.." && pwd)"

@@ -143,6 +143,7 @@ public static class MirrorRunner
                 digestMs += Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
             }
             stall.Stage($"frame {frame.N}: the plugins' tick");
+            rig.AccountIs(fed.Account);
             // Joined a character already in the world: the world's name comes with session.info's answer, not with the
             // login's messages (the snapshot keeps none from before the world). RynthAi files its settings under that
             // name as it hears the login, so the plugins' tick, and their login, wait for it: a few seconds at most.

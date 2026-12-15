@@ -333,6 +333,12 @@ public static unsafe class Exports
             _radarJson = Marshal.StringToHGlobalAnsi(v ?? "{}");
             return;
         }
+        if (_host is { } who && a == "account")
+        {
+            // The account, as RynthInventory reads it to file the character.
+            Log($"fakeai: account {(who.TryGetAccountName(out string account) ? account : "unknown")}");
+            return;
+        }
         if (_host is { } served && a is "monster-health" or "server-state" or "vtank" or "salvage-open" or "salvage-add" or "salvage-execute")
         {
             Server(served, a, v ?? "");

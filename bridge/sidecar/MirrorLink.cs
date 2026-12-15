@@ -125,11 +125,15 @@ public sealed class MirrorLink : IMirrorPlugin, IRequestSink
         Call("events.subscribe", PluginValue.Map(("event", "world.picked")), null);
         foreach (string verb in _claims)
             Call("commands.add", PluginValue.Map(("verb", verb), ("help", $"/{verb}: a Rynth plugin's command")), null);
-        // The world's name, for a sidecar that attached after the server named it (RynthInventory and RynthOracle
-        // file a character under its world, and wait for one).
+        // The world's name and the account, for a sidecar that attached after the server named them (RynthInventory
+        // and RynthOracle file a character under its world and account, and wait for the world).
         CallThen("session.info", PluginValue.EmptyMap, r =>
         {
-            if (r.IsOk && r.Value.Kind == ValueKind.Map) _fed?.HostNamed(r.Value.GetString("world"));
+            if (r.IsOk && r.Value.Kind == ValueKind.Map)
+            {
+                _fed?.HostNamed(r.Value.GetString("world"));
+                _fed?.HostAccount(r.Value.GetString("account"));
+            }
         });
     }
 

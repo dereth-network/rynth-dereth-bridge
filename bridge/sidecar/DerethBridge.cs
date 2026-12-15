@@ -131,6 +131,7 @@ public static class DerethBridge
 
         var cfg = new SidecarConfig
         {
+            // Stands in until the client names the player's account (HostRig.AccountIs).
             Account = "dereth",
             AcFolder = dats ?? "",
             SuiteDir = suite,
