@@ -15,6 +15,13 @@ others'. A built package's notices are `bridge/package/THIRD-PARTY-NOTICES.md`, 
 - **License:** MIT. RynthCore: Copyright (c) 2026 Tom Bohar. RynthSuite: Copyright (c) 2025 tombohar.
   The text is the MIT license in `LICENSE`, with those holders' names.
 
+## RynthLink
+
+- **What:** `rynthlink/vendor/RynthLink/RynthLinkClient.cs`, RynthLink's C# link client, unchanged but for
+  its line endings (`rynthlink/vendor/RynthLink/SOURCE` says from where, at which commit).
+- **Source:** https://github.com/tombohar/RynthLink
+- **License:** MIT, Copyright (c) 2026 Tom Bohar, in `rynthlink/vendor/RynthLink/LICENSE`.
+
 ## Packages fetched at build time
 
 From NuGet: ImGui.NET (MIT) for the sidecar and the panels; Roslyn (Microsoft.CodeAnalysis.CSharp,

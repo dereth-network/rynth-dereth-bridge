@@ -66,6 +66,15 @@ A failed run shows three ways:
 Close the issue once a run succeeds. GitHub turns a schedule off after 60 days without a commit to a
 public repository, and says so by mail; Actions > Release > Enable workflow turns it back on.
 
+## RynthLink
+
+RynthLink is Rynth's own protocol for clients other than the retail one, spoken by `rynth-host`, which
+is on the `rynthhost` branches of RynthCore and RynthSuite and in no Rynth release yet. `rynthlink/` is
+Dereth's side of it: a Dereth plugin in its own process that connects to `rynth-host` and turns each
+game action Rynth asks for into one of Dereth's own plugin actions. It uses RynthLink's C# client
+unchanged and patches nothing of Rynth. Once `rynth-host` is released, the bridge players install here
+moves to it, and the patched host above goes away.
+
 ## For contributors
 
 ### Layout
@@ -83,6 +92,7 @@ public repository, and says so by mail; Actions > Release > Enable workflow turn
 | `bridge/tests/` | the sidecar's tests, over stand-ins for Rynth's plugins and a login built in code |
 | `bridge/build.ps1` | builds and tests the package for one Rynth release; what the workflow runs |
 | `bridge/install.ps1` | copies a build into a Dereth client's plugins, to try it |
+| `rynthlink/` | the RynthLink bridge: Dereth driving Rynth's own `rynth-host` over RynthLink, with nothing of Rynth patched; not released yet (`rynthlink/README.md`) |
 
 Other bridges to Rynth go beside `bridge/`, each in a folder of its own, sharing `pins`,
 `scripts/` and `third_party/`.

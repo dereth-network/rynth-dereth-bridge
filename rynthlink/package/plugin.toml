@@ -1,0 +1,14 @@
+# The Dereth package that runs the bridge: its program, rynthlink-bridge(.exe), beside this file.
+id = "rynthlink.bridge"
+name = "RynthLink"
+version = "0.1.0"
+api = "0.16"
+game = "dereth"
+description = "Plays Rynth (RynthAi and the rest) in Dereth, through rynth-host and RynthLink."
+authors = ["Dereth Network"]
+license = "MIT"
+contexts = ["pregame", "world"]
+
+[process]
+command = ["rynthlink-bridge"]
+platforms = ["windows"]

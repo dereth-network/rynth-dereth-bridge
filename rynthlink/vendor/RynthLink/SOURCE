@@ -1,0 +1,4 @@
+RynthLinkClient.cs: https://github.com/tombohar/RynthLink clients/dotnet/RynthLinkClient.cs at 4d4225c6866411134afe739d2862b1aceece2737
+(draft 0.5), unchanged but for its line endings, which this repository keeps as LF (the author's file has CRLF).
+The author's file: SHA-256 2cd94796f12dd1b081a56033a086f64aa5fec92a13c282ee5b13122d1c7491fe, the same bytes as rynth-host's own copy
+(RynthCore rynthhost 5956caf, src/RynthCore.Headless/Adapter/RynthLinkClient.cs). This one, with LF: SHA-256 aaababee1ad83f0bd7a5971b981155c6f9d13d908dcbbbf46bb9b0db91dd351a.

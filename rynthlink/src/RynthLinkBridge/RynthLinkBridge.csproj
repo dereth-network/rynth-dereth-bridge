@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- rynthlink-bridge: a Dereth plugin in its own process that drives rynth-host over RynthLink. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <AssemblyName>rynthlink-bridge</AssemblyName>
+    <RootNamespace>RynthLinkBridge</RootNamespace>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The two client libraries, as they are: RynthLink's (MIT, its author's) and the plugin contract's
+         (MIT), the same one the stopgap uses. -->
+    <Compile Include="..\..\vendor\RynthLink\RynthLinkClient.cs" Link="vendor\RynthLinkClient.cs" />
+    <Compile Include="..\..\..\bridge\sdk\RemotePlugin.Sdk\*.cs" Link="sdk\RemotePlugin.Sdk\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RynthLinkBridge.Tests" />
+  </ItemGroup>
+
+</Project>
