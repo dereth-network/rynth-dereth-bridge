@@ -1,0 +1,187 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Nav3D.cs b/src/RynthCore.Headless/Host/HostApi.Nav3D.cs
+new file mode 100644
+index 0000000..d1464a6
+--- /dev/null
++++ b/src/RynthCore.Headless/Host/HostApi.Nav3D.cs
+@@ -0,0 +1,45 @@
++// ============================================================================
++//  RynthCore.Headless - Host/HostApi.Nav3D.cs
++//  The 3-D drawing slots: Nav3DClear, Nav3DAddLine, Nav3DAddRing, Nav3DAddRingEx and
++//  Nav3DAddTriangle, into the context's world drawing (WorldDrawing), which the host clears
++//  before the plugins' tick and commits after it, as the engine does.
++// ============================================================================
++
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using RynthCore.PluginSdk;
++
++namespace RynthCore.Headless.Host;
++
++internal static unsafe partial class HostApi
++{
++    static partial void FillNav3D(RynthCoreApiNative* api)
++    {
++        api->Nav3DClearFn = (IntPtr)(delegate* unmanaged[Cdecl]<void>)&Nav3DClear;
++        api->Nav3DAddLineFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float, float, float, float, uint, void>)&Nav3DAddLine;
++        api->Nav3DAddRingFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float, float, uint, void>)&Nav3DAddRing;
++        api->Nav3DAddRingExFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float, float, float, uint, void>)&Nav3DAddRingEx;
++        api->Nav3DAddTriangleFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float, float, float, float, float, float, uint, void>)&Nav3DAddTriangle;
++    }
++
++    private static void Draw(Action<WorldDrawing> f) => RunAct(c => { f(c.Drawing); return true; });
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static void Nav3DClear() => Draw(d => d.Clear());
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static void Nav3DAddLine(float x1, float y1, float z1, float x2, float y2, float z2, float thickness, uint color) =>
++        Draw(d => d.Add(new DrawnLine(x1, y1, z1, x2, y2, z2, thickness, color)));
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static void Nav3DAddRing(float x, float y, float z, float radius, float thickness, uint color) =>
++        Draw(d => d.Add(new DrawnRing(x, y, z, radius, thickness, WorldDrawing.DefaultRingHeight, color)));
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static void Nav3DAddRingEx(float x, float y, float z, float radius, float thickness, float height, uint color) =>
++        Draw(d => d.Add(new DrawnRing(x, y, z, radius, thickness, height, color)));
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static void Nav3DAddTriangle(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, uint color) =>
++        Draw(d => d.Add(new DrawnTriangle(x1, y1, z1, x2, y2, z2, x3, y3, z3, color)));
++}
+diff --git a/src/RynthCore.Headless/Host/HostApi.cs b/src/RynthCore.Headless/Host/HostApi.cs
+index 040f6cc..1619b03 100644
+--- a/src/RynthCore.Headless/Host/HostApi.cs
++++ b/src/RynthCore.Headless/Host/HostApi.cs
+@@ -37,6 +37,7 @@ internal static unsafe partial class HostApi
+         FillVendor(api);
+         FillTrade(api);
+         FillScreen(api);
++        FillNav3D(api);
+         return api;
+     }
+ 
+@@ -46,6 +47,7 @@ internal static unsafe partial class HostApi
+     static partial void FillVendor(RynthCoreApiNative* api);
+     static partial void FillTrade(RynthCoreApiNative* api);
+     static partial void FillScreen(RynthCoreApiNative* api);
++    static partial void FillNav3D(RynthCoreApiNative* api);
+ 
+     private static HostContext? Ctx => HostContext.Current;
+ 
+diff --git a/src/RynthCore.Headless/Host/HostContext.cs b/src/RynthCore.Headless/Host/HostContext.cs
+index b051ae8..581a4c0 100644
+--- a/src/RynthCore.Headless/Host/HostContext.cs
++++ b/src/RynthCore.Headless/Host/HostContext.cs
+@@ -38,6 +38,9 @@ public sealed partial class HostContext
+     /// <summary>Milliseconds on the session's clock (same clock the session uses).</summary>
+     public long NowMs => Environment.TickCount64;
+ 
++    /// <summary>What the plugins draw in the 3-D world through the Nav3D slots (WorldDrawing).</summary>
++    public WorldDrawing Drawing { get; } = new();
++
+     public HostContext(IWorldSource session, string accountName, GeometryWalk? geometry, SpellTable? spells)
+     {
+         Session = session;
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index d0153fc..54eefda 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -190,8 +190,12 @@ public sealed unsafe class PluginHost : IDisposable
+         foreach (PluginEvent e in _ctx.Events.Drain())
+             foreach (Plugin p in Live())
+                 Deliver(p, e);
++        // What the plugins draw in the world: one frame for them all, cleared before their tick and
++        // committed after it, as the engine's Nav3D frame is.
++        _ctx.Drawing.Clear();
+         foreach (Plugin p in Live())
+             Call(p, "RynthPluginTick");
++        _ctx.Drawing.Commit();
+     }
+ 
+     /// <summary>
+diff --git a/src/RynthCore.Headless/Host/WorldDrawing.cs b/src/RynthCore.Headless/Host/WorldDrawing.cs
+new file mode 100644
+index 0000000..64f7eec
+--- /dev/null
++++ b/src/RynthCore.Headless/Host/WorldDrawing.cs
+@@ -0,0 +1,79 @@
++// ============================================================================
++//  RynthCore.Headless - Host/WorldDrawing.cs
++//  What the plugins draw in the 3-D world through the Nav3D slots, as the engine keeps it
++//  (D3D9/Nav3DRenderer.cs): one frame shared by every plugin, cleared before their tick and
++//  committed after it, lines, rings (each with its wall's height) and filled triangles, in the
++//  engine's D3D order (X east, Y up, Z north) in the frame of the player's landblock, colours
++//  ARGB. A host with a 3-D view draws the committed frame; Version rises only when it changed.
++// ============================================================================
++
++namespace RynthCore.Headless.Host;
++
++/// <summary>A flat band of <paramref name="Thickness"/> either side of a line, with a low wall along it.</summary>
++public readonly record struct DrawnLine(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float Thickness, uint Color);
++
++/// <summary>A flat band of <paramref name="Thickness"/> either side of a circle, with a wall <paramref name="Height"/> tall.</summary>
++public readonly record struct DrawnRing(float X, float Y, float Z, float Radius, float Thickness, float Height, uint Color);
++
++/// <summary>A filled triangle.</summary>
++public readonly record struct DrawnTriangle(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float X3, float Y3, float Z3, uint Color);
++
++/// <summary>One committed frame of world drawing.</summary>
++public sealed record DrawnFrame(IReadOnlyList<DrawnLine> Lines, IReadOnlyList<DrawnRing> Rings, IReadOnlyList<DrawnTriangle> Triangles)
++{
++    public bool IsEmpty => Lines.Count == 0 && Rings.Count == 0 && Triangles.Count == 0;
++
++    public bool Same(DrawnFrame other) =>
++        Lines.SequenceEqual(other.Lines) && Rings.SequenceEqual(other.Rings) && Triangles.SequenceEqual(other.Triangles);
++}
++
++public sealed class WorldDrawing
++{
++    /// <summary>The engine's limits on a frame.</summary>
++    public const int MaxLines = 512, MaxRings = 256, MaxTriangles = 8192;
++
++    /// <summary>A ring's wall when its plugin gives none (Nav3DAddRing), as the engine draws it.</summary>
++    public const float DefaultRingHeight = 0.5f;
++
++    private readonly List<DrawnLine> _lines = new();
++    private readonly List<DrawnRing> _rings = new();
++    private readonly List<DrawnTriangle> _triangles = new();
++
++    /// <summary>The frame last committed (empty before any).</summary>
++    public DrawnFrame Ready { get; private set; } = new(Array.Empty<DrawnLine>(), Array.Empty<DrawnRing>(), Array.Empty<DrawnTriangle>());
++
++    /// <summary>Rises each time a committed frame differs from the one before.</summary>
++    public int Version { get; private set; }
++
++    /// <summary>Starts the frame afresh (before the plugins' tick, and a plugin's Nav3DClear).</summary>
++    public void Clear()
++    {
++        _lines.Clear();
++        _rings.Clear();
++        _triangles.Clear();
++    }
++
++    public void Add(DrawnLine l)
++    {
++        if (_lines.Count < MaxLines) _lines.Add(l);
++    }
++
++    public void Add(DrawnRing r)
++    {
++        if (_rings.Count < MaxRings) _rings.Add(r);
++    }
++
++    public void Add(DrawnTriangle t)
++    {
++        if (_triangles.Count < MaxTriangles) _triangles.Add(t);
++    }
++
++    /// <summary>Makes the frame the plugins drew the one drawn (after their tick).</summary>
++    public void Commit()
++    {
++        var frame = new DrawnFrame(_lines.ToArray(), _rings.ToArray(), _triangles.ToArray());
++        if (frame.Same(Ready)) return;
++        Ready = frame;
++        Version++;
++    }
++}

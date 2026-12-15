@@ -1,0 +1,34 @@
+diff --git a/src/RynthCore.Headless/Host/PluginLoadContext.cs b/src/RynthCore.Headless/Host/PluginLoadContext.cs
+index ce4f7a3..366f4da 100644
+--- a/src/RynthCore.Headless/Host/PluginLoadContext.cs
++++ b/src/RynthCore.Headless/Host/PluginLoadContext.cs
+@@ -3,7 +3,9 @@
+ //  One collectible AssemblyLoadContext per plugin load, like the engine's
+ //  ManagedPlugins (src/RynthCore.Engine/Plugins/ManagedPlugins.cs, whose approach this
+ //  follows): the plugin's own folder first, then a shared folder, else the default
+-//  context (framework). Loaded from streams so the folder stays unlocked. Native
++//  context (framework). Loaded from streams so the folder stays unlocked, each file opened
++//  as the engine opens it (shared for writing and deleting, so an update can replace it
++//  even mid-load). Native
+ //  libraries (cimgui) resolve from the same folders if present; headless plugins never
+ //  draw, so a missing one only matters if something calls ImGui.
+ //  Statics live per context, so each character's RynthAi is its own instance.
+@@ -29,13 +31,16 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
+ 
+     private Assembly LoadFile(string path)
+     {
+-        using var dll = File.OpenRead(path);
++        using var dll = OpenShared(path);
+         string pdb = Path.ChangeExtension(path, ".pdb");
+         if (!File.Exists(pdb)) return LoadFromStream(dll);
+-        using var sym = File.OpenRead(pdb);
++        using var sym = OpenShared(pdb);
+         return LoadFromStream(dll, sym);
+     }
+ 
++    private static FileStream OpenShared(string path) =>
++        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
++
+     private string? Pick(string file)
+     {
+         string a = Path.Combine(_dir, file);

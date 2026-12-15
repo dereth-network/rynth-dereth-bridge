@@ -1,0 +1,352 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Trade.cs b/src/RynthCore.Headless/Host/HostApi.Trade.cs
+new file mode 100644
+index 0000000..404bc46
+--- /dev/null
++++ b/src/RynthCore.Headless/Host/HostApi.Trade.cs
+@@ -0,0 +1,97 @@
++// ============================================================================
++//  RynthCore.Headless - Host/HostApi.Trade.cs
++//  The player-trade slots (v72): GetTradeState and GetTradeItems from the world model
++//  (the server's trade events, World/TradeWindow.cs); TradeOpen, TradeAdd, TradeAccept,
++//  TradeDecline, TradeReset and TradeClose asked of the world source. Answers as the
++//  engine's do: 1 sent or queued, 0 refused; the state filled up to the size its caller
++//  gives.
++// ============================================================================
++
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using RynthCore.Headless.World;
++using RynthCore.PluginSdk;
++
++namespace RynthCore.Headless.Host;
++
++internal static unsafe partial class HostApi
++{
++    private const uint TradeOpenFlag = 1u << 0, TradeYouAccepted = 1u << 1, TradePartnerAccepted = 1u << 2,
++        TradeWatching = 1u << 3, TradeActionsAvailable = 1u << 4;
++
++    static partial void FillTrade(RynthCoreApiNative* api)
++    {
++        api->GetTradeStateFn = (IntPtr)(delegate* unmanaged[Cdecl]<TradeStateNative*, int>)&GetTradeState;
++        api->GetTradeItemsFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, uint*, int, int>)&GetTradeItems;
++        api->TradeOpenFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, int>)&TradeOpen;
++        api->TradeAddFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, uint, int>)&TradeAdd;
++        api->TradeAcceptFn = (IntPtr)(delegate* unmanaged[Cdecl]<int>)&TradeAccept;
++        api->TradeDeclineFn = (IntPtr)(delegate* unmanaged[Cdecl]<int>)&TradeDecline;
++        api->TradeResetFn = (IntPtr)(delegate* unmanaged[Cdecl]<int>)&TradeReset;
++        api->TradeCloseFn = (IntPtr)(delegate* unmanaged[Cdecl]<int>)&TradeClose;
++    }
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetTradeState(TradeStateNative* state)
++    {
++        if (state == null || state->Size < 8) return 0;
++        uint want = state->Size;
++        return RunAct(c =>
++        {
++            TradeWindow t = c.Session.World.Trade;
++            TradeStateNative s = default;
++            s.Flags = (t.Open ? TradeOpenFlag : 0) | (t.SelfAccepted ? TradeYouAccepted : 0)
++                | (t.PartnerAccepted ? TradePartnerAccepted : 0) | TradeWatching
++                | (c.Session.Trades ? TradeActionsAvailable : 0);
++            s.Generation = t.Generation;
++            s.Sequence = t.Sequence;
++            s.PartnerId = t.PartnerId;
++            s.InitiatorId = t.InitiatorId;
++            s.SelfItemCount = t.SelfItems.Count;
++            s.PartnerItemCount = t.PartnerItems.Count;
++            s.LastEventType = t.LastEventType;
++            s.FailureCount = t.FailureCount;
++            s.LastFailureItemId = t.LastFailureItemId;
++            s.LastFailureReason = t.LastFailureReason;
++            s.LastCloseReason = t.LastCloseReason;
++            s.LastAcceptedBy = t.LastAcceptedBy;
++            s.LastDeclinedBy = t.LastDeclinedBy;
++            s.LastResetBy = t.LastResetBy;
++            s.CompletedCount = t.CompletedCount;
++            s.PartnerAcceptCount = t.PartnerAcceptCount;
++            uint n = Math.Min(want, (uint)sizeof(TradeStateNative));
++            s.Size = n;
++            Buffer.MemoryCopy(&s, state, want, n);
++            return (int)n;
++        }, 0);
++    }
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetTradeItems(int side, uint* buffer, int capacity) => RunAct(c =>
++    {
++        if (side is not (1 or 2)) return -1;
++        TradeWindow t = c.Session.World.Trade;
++        IReadOnlyList<uint> list = side == 1 ? t.SelfItems : t.PartnerItems;
++        if (buffer != null)
++            for (int i = 0; i < Math.Min(capacity, list.Count); i++) buffer[i] = list[i];
++        return list.Count;
++    }, -1);
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeOpen(uint target) => RunAct(c => target != 0 && c.Session.TradeOpen(target));
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeAdd(uint item, uint slot) => RunAct(c => item != 0 && c.Session.TradeAdd(item, slot));
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeAccept() => RunAct(c => c.Session.TradeAccept());
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeDecline() => RunAct(c => c.Session.TradeDecline());
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeReset() => RunAct(c => c.Session.TradeReset());
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int TradeClose() => RunAct(c => c.Session.TradeClose());
++}
+diff --git a/src/RynthCore.Headless/Host/HostApi.cs b/src/RynthCore.Headless/Host/HostApi.cs
+index 16aac06..c7b41a8 100644
+--- a/src/RynthCore.Headless/Host/HostApi.cs
++++ b/src/RynthCore.Headless/Host/HostApi.cs
+@@ -35,6 +35,7 @@ internal static unsafe partial class HostApi
+         FillPlayer(api);
+         FillActions(api);
+         FillVendor(api);
++        FillTrade(api);
+         return api;
+     }
+ 
+@@ -42,6 +43,7 @@ internal static unsafe partial class HostApi
+     static partial void FillPlayer(RynthCoreApiNative* api);
+     static partial void FillActions(RynthCoreApiNative* api);
+     static partial void FillVendor(RynthCoreApiNative* api);
++    static partial void FillTrade(RynthCoreApiNative* api);
+ 
+     private static HostContext? Ctx => HostContext.Current;
+ 
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+index c43f646..6f506f5 100644
+--- a/src/RynthCore.Headless/Session/IWorldSource.cs
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -108,4 +108,27 @@ public interface IWorldSource
+ 
+     /// <summary>The open vendor, read and traded with; null: the source has none.</summary>
+     IVendorDesk? Vendors => null;
++
++    // ── trades between players (defaults: none) ─────────────────────────────
++
++    /// <summary>The source carries out the trade requests below.</summary>
++    bool Trades => false;
++
++    /// <summary>Asks a player to trade; false when nothing was asked.</summary>
++    bool TradeOpen(uint target) => false;
++
++    /// <summary>Puts one of the player's items in the open trade (slot 0: the next free); false when nothing was asked.</summary>
++    bool TradeAdd(uint item, uint slot) => false;
++
++    /// <summary>Accepts the trade as it stands.</summary>
++    bool TradeAccept() => false;
++
++    /// <summary>Withdraws the player's acceptance.</summary>
++    bool TradeDecline() => false;
++
++    /// <summary>Empties both sides of the trade.</summary>
++    bool TradeReset() => false;
++
++    /// <summary>Ends the trade.</summary>
++    bool TradeClose() => false;
+ }
+diff --git a/src/RynthCore.Headless/World/TradeWindow.cs b/src/RynthCore.Headless/World/TradeWindow.cs
+new file mode 100644
+index 0000000..f0ab309
+--- /dev/null
++++ b/src/RynthCore.Headless/World/TradeWindow.cs
+@@ -0,0 +1,153 @@
++// ============================================================================
++//  RynthCore.Headless - World/TradeWindow.cs
++//  A trade between players, as the server's trade GameEvents tell it, the same events and
++//  the same counting as the engine's (Compatibility/PlayerTrade.cs):
++//
++//    0x01FD RegisterTrade        u32 initiator, u32 partner, f64 stamp
++//    0x01FE OpenTrade            u32 objectId
++//    0x01FF CloseTrade           u32 EndTradeReason
++//    0x0200 AddToTrade           u32 item, u32 side (1 you, 2 the partner), u32 slot
++//    0x0201 RemoveFromTrade      u32 item, u32 side
++//    0x0202 AcceptTrade          u32 who accepted
++//    0x0203 DeclineTrade         u32 who declined
++//    0x0205 ResetTrade           u32 who reset (both sides emptied)
++//    0x0207 TradeFailure         u32 item, u32 WeenieError
++//    0x0208 ClearTradeAcceptance
++//
++//  and a completed trade, WeenieError 0x0529 TradeComplete.
++// ============================================================================
++
++namespace RynthCore.Headless.World;
++
++public sealed class TradeWindow
++{
++    private const uint SideSelf = 1, SidePartner = 2;
++    public const uint TradeComplete = 0x0529;
++
++    private readonly List<uint> _self = new(), _partner = new();
++
++    public bool Open { get; private set; }
++    public bool SelfAccepted { get; private set; }
++    public bool PartnerAccepted { get; private set; }
++    /// <summary>Rises with each trade that opens.</summary>
++    public uint Generation { get; private set; }
++    /// <summary>Rises with each trade event.</summary>
++    public uint Sequence { get; private set; }
++    public uint PartnerId { get; private set; }
++    public uint InitiatorId { get; private set; }
++    public uint LastEventType { get; private set; }
++    public uint FailureCount { get; private set; }
++    public uint LastFailureItemId { get; private set; }
++    public uint LastFailureReason { get; private set; }
++    public uint LastCloseReason { get; private set; }
++    public uint LastAcceptedBy { get; private set; }
++    public uint LastDeclinedBy { get; private set; }
++    public uint LastResetBy { get; private set; }
++    public uint CompletedCount { get; private set; }
++    public uint PartnerAcceptCount { get; private set; }
++
++    /// <summary>The items on the player's side, in the order they went in.</summary>
++    public IReadOnlyList<uint> SelfItems => _self;
++
++    /// <summary>The items on the partner's side.</summary>
++    public IReadOnlyList<uint> PartnerItems => _partner;
++
++    public static bool IsTradeEvent(uint eventType) => eventType >= 0x01FD && eventType <= 0x0208;
++
++    /// <summary>A trade GameEvent's body (after its type); <paramref name="self"/> is the player's id.</summary>
++    public void Apply(uint eventType, ReadOnlySpan<byte> body, uint self)
++    {
++        uint a = body.Length >= 4 ? BitConverter.ToUInt32(body[..4]) : 0;
++        uint b = body.Length >= 8 ? BitConverter.ToUInt32(body.Slice(4, 4)) : 0;
++        switch (eventType)
++        {
++            case 0x01FD:
++                if (body.Length < 8) return;
++                Open = true;
++                Generation++;
++                InitiatorId = a;
++                PartnerId = a != 0 && a != self ? a : b;
++                ClearWindow();
++                LastCloseReason = 0;
++                break;
++            case 0x01FE:
++                if (!Open)
++                {
++                    Open = true;
++                    Generation++;
++                    ClearWindow();
++                    LastCloseReason = 0;
++                }
++                if (PartnerId == 0 && a != 0 && a != self) PartnerId = a;
++                break;
++            case 0x01FF:
++                Open = false;
++                LastCloseReason = a;
++                PartnerId = 0;
++                InitiatorId = 0;
++                ClearWindow();
++                break;
++            case 0x0200:
++                if (body.Length < 8 || a == 0) return;
++                List<uint> side = b == SidePartner ? _partner : _self;
++                if (!side.Contains(a)) side.Add(a);
++                // The server clears both acceptances whenever the window changes.
++                SelfAccepted = PartnerAccepted = false;
++                break;
++            case 0x0201:
++                if (a == 0) return;
++                if (b != SideSelf) _partner.Remove(a);
++                if (b != SidePartner) _self.Remove(a);
++                SelfAccepted = PartnerAccepted = false;
++                break;
++            case 0x0202:
++                LastAcceptedBy = a;
++                // Who is "you": the player's id when known, else "not the partner".
++                if (self != 0 ? a != self : (a != 0 && a == PartnerId))
++                {
++                    PartnerAccepted = true;
++                    PartnerAcceptCount++;
++                }
++                else
++                {
++                    SelfAccepted = true;
++                }
++                break;
++            case 0x0203:
++                LastDeclinedBy = a;
++                SelfAccepted = PartnerAccepted = false;
++                break;
++            case 0x0205:
++                LastResetBy = a;
++                ClearWindow();
++                break;
++            case 0x0207:
++                FailureCount++;
++                LastFailureItemId = a;
++                LastFailureReason = b;
++                if (a != 0) _self.Remove(a);
++                break;
++            case 0x0208:
++                SelfAccepted = PartnerAccepted = false;
++                break;
++            default:
++                return;
++        }
++        Sequence++;
++        LastEventType = eventType;
++    }
++
++    /// <summary>The server said a trade completed (WeenieError 0x0529).</summary>
++    public void Completed()
++    {
++        CompletedCount++;
++        Sequence++;
++    }
++
++    private void ClearWindow()
++    {
++        _self.Clear();
++        _partner.Clear();
++        SelfAccepted = PartnerAccepted = false;
++    }
++}
+diff --git a/src/RynthCore.Headless/World/WorldState.cs b/src/RynthCore.Headless/World/WorldState.cs
+index f919388..86fc936 100644
+--- a/src/RynthCore.Headless/World/WorldState.cs
++++ b/src/RynthCore.Headless/World/WorldState.cs
+@@ -23,6 +23,9 @@ public sealed class WorldState
+     public PlayerState Player { get; } = new();
+     public IReadOnlyDictionary<uint, WorldObject> Objects => _objects;
+ 
++    /// <summary>The trade between players, as the server's trade events tell it.</summary>
++    public TradeWindow Trade { get; } = new();
++
+     /// <summary>
+     /// The player's run rate as the server uses it (the RunForward speed in its echo of our
+     /// own motion); ground speed is 4 m/s times this. Null until the server has echoed a run.
+@@ -394,7 +397,11 @@ public sealed class WorldState
+                 break;
+ 
+             case WorldEvent.WeenieError:
+-                if (r.U32(out uint we)) Error?.Invoke(we, "");
++                if (r.U32(out uint we))
++                {
++                    if (we == TradeWindow.TradeComplete) Trade.Completed();
++                    Error?.Invoke(we, "");
++                }
+                 break;
+ 
+             case WorldEvent.WeenieErrorWithString:
+@@ -474,6 +481,10 @@ public sealed class WorldState
+                 foreach (Enchantment x in Player.Enchantments.ToList())
+                     if ((x.StatModType & 0x2000000) == 0 && x.SpellId != 666) { Player.RemoveEnchantment(x.SpellId, x.Layer); EnchantmentRemoved?.Invoke(x.SpellId); }
+                 break;
++
++            default:
++                if (TradeWindow.IsTradeEvent(msg.EventType)) Trade.Apply(msg.EventType, e, Player.Id);
++                break;
+         }
+     }
+ 

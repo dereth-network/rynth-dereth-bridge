@@ -1,0 +1,82 @@
+diff --git a/src/RynthCore.Headless/Host/HostBridge.cs b/src/RynthCore.Headless/Host/HostBridge.cs
+index f8108a9..c0fa2fd 100644
+--- a/src/RynthCore.Headless/Host/HostBridge.cs
++++ b/src/RynthCore.Headless/Host/HostBridge.cs
+@@ -125,6 +125,8 @@ public sealed class HostBridge
+         }
+         _ctx.TickAreas();
+         _host.Tick();
++        // A cast a plugin asked for on its tick goes now, not a tick later (TickAfterPlugins).
++        _ctx.TickAfterPlugins();
+     }
+ }
+
+@@ -152,10 +154,19 @@ public sealed partial class HostContext
+     partial void TickObjects();
+     partial void TickPlayer();
+     partial void TickActions();
++    partial void TickActionsAfterPlugins();
+     internal void TickAreas()
+     {
+         TickObjects();
+         TickPlayer();
+         TickActions();
+     }
++
++    /// <summary>
++    /// After the plugins' tick: what they asked for on it that the host sends at the next game tick
++    /// (the cast slot). RynthCore's engine ticks its plugins on their own pump and drains a cast at the
++    /// start of the first game tick after it was queued; here one loop is both, so that drain is this
++    /// one, right after the plugins.
++    /// </summary>
++    internal void TickAfterPlugins() => TickActionsAfterPlugins();
+ }
+diff --git a/src/RynthCore.Headless/Host/HostContext.Actions.cs b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+index 447ab98..ea1c281 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Actions.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+@@ -25,6 +25,11 @@
+ //  slot (a second while one waits is refused, as CastSlot's Busy is); TickActions drains it once a
+ //  tick, holding it while the world source's body still plays a motion (IWorldSource.Animating)
+ //  and dropping it, noted, once it has waited CastDeferMaxMs. Leaving the world empties it.
++//  The engine's plugins tick on their own pump (EntryPoint.cs StartNormalPluginPump ~1626-1665)
++//  and the cast goes at the start of the first game tick after it was queued (GameTickHooks.cs
++//  UseTimeDetour ~149), never a whole tick later; this host's one loop is both, so the slot is
++//  drained again right after the plugins' tick (TickAfterPlugins): a cast a plugin asks for with
++//  nothing to wait for goes in the tick it was decided.
+ //
+ //  Use-done / weenie-error sequences: as SmartBoxHooks counts them (UseDone; WeenieError
+ //  0x028A, WeenieErrorWithString 0x028B, InventoryServerSaveFailed 0x00A0 with its item).
+@@ -136,6 +141,8 @@ public sealed partial class HostContext
+         };
+     }
+
++    partial void TickActionsAfterPlugins() => DrainCast();
++
+     partial void TickActions()
+     {
+         DrainCast();
+@@ -322,8 +329,9 @@ public sealed partial class HostContext
+     public bool CastPending => _castPending;
+
+     /// <summary>
+-    /// Queues the cast for the next tick's drain (RynthCore's EnqueueCast and CastSlot.TryEnqueue): false,
+-    /// with nothing changed, while another cast waits in the slot, so the plugin asks again.
++    /// Queues the cast for the slot's next drain (RynthCore's EnqueueCast and CastSlot.TryEnqueue): the one
++    /// after the plugins' tick when a plugin asks on it, else the next tick's. False, with nothing changed,
++    /// while another cast waits in the slot, so the plugin asks again.
+     /// </summary>
+     public bool ActCast(uint target, int spellId)
+     {
+@@ -337,8 +345,9 @@ public sealed partial class HostContext
+     }
+
+     /// <summary>
+-    /// Once a tick (RynthCore's DrainCastsCore): the queued cast waits while the world source's body
+-    /// still plays a motion, and is dropped once it has waited CastDeferMaxMs; otherwise it goes now.
++    /// At the start of a tick and after its plugins' tick (RynthCore's DrainCastsCore): the queued cast waits
++    /// while the world source's body still plays a motion, and is dropped once it has waited CastDeferMaxMs;
++    /// otherwise it goes now.
+     /// </summary>
+     private void DrainCast()
+     {

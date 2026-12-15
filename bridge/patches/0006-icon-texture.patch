@@ -1,0 +1,25 @@
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index b74b5ac..2247088 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -54,6 +54,12 @@ public sealed unsafe class PluginHost : IDisposable
+     /// </summary>
+     public IntPtr RenderSettingsDrawer { get; set; }
+ 
++    /// <summary>
++    /// The API table's GetIconTextureFn (v90: <c>void* (int kind, uint id)</c>, an icon, object, spell or retail
++    /// picture as an ImGui texture): none by default. A host that draws them sets it before loading.
++    /// </summary>
++    public IntPtr GetIconTexture { get; set; }
++
+     public PluginHost(HostContext ctx)
+     {
+         _ctx = ctx;
+@@ -106,6 +112,7 @@ public sealed unsafe class PluginHost : IDisposable
+         if (_api == null) _api = HostApi.Build();
+         _api->ImGuiContext = ImGuiContext;
+         if (RenderSettingsDrawer != IntPtr.Zero) _api->RenderSettingsDrawerFn = RenderSettingsDrawer;
++        if (GetIconTexture != IntPtr.Zero) _api->GetIconTextureFn = GetIconTexture;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)

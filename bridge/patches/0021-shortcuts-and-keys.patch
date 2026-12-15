@@ -1,0 +1,41 @@
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index 8aec41c..9ac925e 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -113,6 +113,24 @@ public sealed unsafe class PluginHost : IDisposable
+     /// <inheritdoc cref="UiSubmit"/>
+     public IntPtr UiGetInfo { get; set; }
+ 
++    /// <summary>
++    /// The API table's shortcut and key entries (v90): GetShortcutsFn (<c>int (uint* objectIds, uint* spellIds, int
++    /// max)</c>, the player's 18 shortcut slots), ShortcutActionFn (<c>int (int op, int slot, uint objectId)</c>: use,
++    /// put, empty), GetActionKeysFn (<c>int (const char* action, char* text, int length)</c>, the keys on an action),
++    /// KeyCaptureFn (<c>int (int op, char* text, int length)</c>: start, poll, stop) and SetActionKeyFn (<c>int (const
++    /// char* action, const char* key, int op, char* message, int length)</c>: check, bind, unbind, command key):
++    /// none by default. A host that has the player's shortcut bar and keys sets them before loading.
++    /// </summary>
++    public IntPtr GetShortcuts { get; set; }
++    /// <inheritdoc cref="GetShortcuts"/>
++    public IntPtr ShortcutAction { get; set; }
++    /// <inheritdoc cref="GetShortcuts"/>
++    public IntPtr GetActionKeys { get; set; }
++    /// <inheritdoc cref="GetShortcuts"/>
++    public IntPtr KeyCapture { get; set; }
++    /// <inheritdoc cref="GetShortcuts"/>
++    public IntPtr SetActionKey { get; set; }
++
+     /// <summary>The name of the plugin being called now, or null between calls: who calls a table entry that answers its caller.</summary>
+     public string? Calling => _calling?.Name;
+ 
+@@ -218,6 +236,11 @@ public sealed unsafe class PluginHost : IDisposable
+         if (UiSubmit != IntPtr.Zero) _api->UiSubmitFn = UiSubmit;
+         if (UiPollEvents != IntPtr.Zero) _api->UiPollEventsFn = UiPollEvents;
+         if (UiGetInfo != IntPtr.Zero) _api->UiGetInfoFn = UiGetInfo;
++        if (GetShortcuts != IntPtr.Zero) _api->GetShortcutsFn = GetShortcuts;
++        if (ShortcutAction != IntPtr.Zero) _api->ShortcutActionFn = ShortcutAction;
++        if (GetActionKeys != IntPtr.Zero) _api->GetActionKeysFn = GetActionKeys;
++        if (KeyCapture != IntPtr.Zero) _api->KeyCaptureFn = KeyCapture;
++        if (SetActionKey != IntPtr.Zero) _api->SetActionKeyFn = SetActionKey;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)

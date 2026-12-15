@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A stand-in plugin for the sidecar's window tests: RynthCore's exports, drawing a HUD of its own
+    (RynthPluginRender) and a surface with a button (RynthPluginRenderEmbed "window:panel") into the
+    host's ImGui context, and saying each press through the host's log.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>drawer</AssemblyName>
+    <RootNamespace>Drawer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\third_party\RynthCore\src\RynthCore.PluginSdk\RynthCore.PluginSdk.csproj" />
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+</Project>

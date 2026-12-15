@@ -1,0 +1,46 @@
+diff --git a/src/RynthCore.Headless/Host/HostContext.Actions.cs b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+index da877c1..9e50b40 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Actions.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+@@ -13,7 +13,9 @@
+ //  BusyStaleMs is reset the same way (the engine's watchdog).
+ //
+ //  Cast gate (GetCastBusyState): 1 from a cast until its UseDone (a fizzle ends with one
+-//  too), at most CastGateMaxMs; there is no animation to watch here.
++//  too), at most CastGateMaxMs, and while the world source's body still plays a motion it was
++//  given (IWorldSource.Animating), as the engine's gate reads the client's motion queue; a
++//  source with no body to read leaves only the cast.
+ //
+ //  Use-done / weenie-error sequences: as SmartBoxHooks counts them (UseDone; WeenieError
+ //  0x028A, WeenieErrorWithString 0x028B, InventoryServerSaveFailed 0x00A0 with its item).
+@@ -135,8 +137,10 @@ public sealed partial class HostContext
+     public (int Seq, uint Error) LastUseDone => (_actUseDoneSeq, _actUseDoneError);
+     public (int Seq, uint Error, uint EventType, uint ObjectId) LastWeenieError => (_actErrorSeq, _actErrorCode, _actErrorEvent, _actErrorObject);
+
+-    /// <summary>1 while a cast waits for its UseDone (at most CastGateMaxMs), else 0.</summary>
+-    public int CastBusyState => _actCastSentMs >= 0 && ActNow - _actCastSentMs < CastGateMaxMs ? 1 : 0;
++    /// <summary>1 while a cast waits for its UseDone (at most CastGateMaxMs) or the world source's body still plays a
++    /// motion it was given (<see cref="IWorldSource.Animating"/>), else 0.</summary>
++    public int CastBusyState =>
++        (_actCastSentMs >= 0 && ActNow - _actCastSentMs < CastGateMaxMs) || Session.Animating == true ? 1 : 0;
+
+     private void BusyUp()
+     {
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+index 34afb16..c418352 100644
+--- a/src/RynthCore.Headless/Session/IWorldSource.cs
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -116,6 +116,13 @@ public interface IWorldSource
+     /// <summary>The client's window as last told: its size, the camera, the radar; null: the source has none.</summary>
+     ScreenView? Screen => null;
+
++    // ── the client's body (default: none) ───────────────────────────────────
++
++    /// <summary>Whether the client's body still plays a motion it was given (a stance change, a pickup's rise, a
++    /// cast's recoil, the end of a step): its motion queue isn't empty. The client's own stance change and attack
++    /// readiness wait for it. Null: the source has no body to read.</summary>
++    bool? Animating => null;
++
+     // ── the open vendor (default: none) ─────────────────────────────────────
+
+     /// <summary>The open vendor, read and traded with; null: the source has none.</summary>

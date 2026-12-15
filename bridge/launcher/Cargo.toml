@@ -1,0 +1,15 @@
+[package]
+name = "rynth-dereth-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Starts the Rynth sidecar for Dereth with acclient's game clock page held for it"
+publish = false
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+codegen-units = 1

@@ -1,0 +1,65 @@
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index 54eefda..e322910 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -76,6 +76,20 @@ public sealed unsafe class PluginHost : IDisposable
+     /// <inheritdoc cref="GetUiColor"/>
+     public IntPtr GetUiFont { get; set; }
+ 
++    /// <summary>
++    /// The API table's panel entries for the windows a host draws from the plugins' manifests (v90):
++    /// PanelTextSizeFn (<c>int (const char* key, int delta)</c>), PanelScaleFn (<c>int (const char* key, int
++    /// percent)</c>), PanelDragWithLastItemFn (<c>void ()</c>) and SetPanelPopOutFn (<c>int (const char* key, int
++    /// mode)</c>): none by default. A host that draws the windows sets them before loading.
++    /// </summary>
++    public IntPtr PanelTextSize { get; set; }
++    /// <inheritdoc cref="PanelTextSize"/>
++    public IntPtr PanelScale { get; set; }
++    /// <inheritdoc cref="PanelTextSize"/>
++    public IntPtr PanelDragWithLastItem { get; set; }
++    /// <inheritdoc cref="PanelTextSize"/>
++    public IntPtr SetPanelPopOut { get; set; }
++
+     public PluginHost(HostContext ctx)
+     {
+         _ctx = ctx;
+@@ -132,6 +146,10 @@ public sealed unsafe class PluginHost : IDisposable
+         if (SetPanelOpen != IntPtr.Zero) _api->SetPanelOpenFn = SetPanelOpen;
+         if (GetUiColor != IntPtr.Zero) _api->GetUiColorFn = GetUiColor;
+         if (GetUiFont != IntPtr.Zero) _api->GetUiFontFn = GetUiFont;
++        if (PanelTextSize != IntPtr.Zero) _api->PanelTextSizeFn = PanelTextSize;
++        if (PanelScale != IntPtr.Zero) _api->PanelScaleFn = PanelScale;
++        if (PanelDragWithLastItem != IntPtr.Zero) _api->PanelDragWithLastItemFn = PanelDragWithLastItem;
++        if (SetPanelPopOut != IntPtr.Zero) _api->SetPanelPopOutFn = SetPanelPopOut;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)
+@@ -261,6 +279,28 @@ public sealed unsafe class PluginHost : IDisposable
+         return rc;
+     }
+ 
++    /// <summary>
++    /// Each live plugin's manifest of sections and windows (RynthPluginGetSectionsJson, UTF-8 JSON), as the engine
++    /// polls it: the plugins with the export and a manifest now, by name.
++    /// </summary>
++    public IReadOnlyList<(string Plugin, string Json)> SectionsJson()
++    {
++        var found = new List<(string, string)>();
++        foreach (Plugin p in Live())
++        {
++            IntPtr fn = p.Export("RynthPluginGetSectionsJson");
++            if (fn == IntPtr.Zero) continue;
++            string? json = null;
++            Call(p, () =>
++            {
++                IntPtr s = ((delegate* unmanaged[Cdecl]<IntPtr>)fn)();
++                if (s != IntPtr.Zero) json = Marshal.PtrToStringUTF8(s);
++            });
++            if (!string.IsNullOrEmpty(json)) found.Add((p.Name, json));
++        }
++        return found;
++    }
++
+     /// <summary>A plugin's export by name (first live plugin whose name matches), for brokers and bridges.</summary>
+     public IntPtr FindExport(string pluginName, string export)
+     {

@@ -1,0 +1,36 @@
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index caec96f..8aec41c 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -101,6 +101,21 @@ public sealed unsafe class PluginHost : IDisposable
+     /// </summary>
+     public IntPtr DropTarget { get; set; }
+ 
++    /// <summary>
++    /// The API table's script-window entries (v71): UiSubmitFn (<c>int (const uint8_t* data, int length)</c>, the
++    /// calling plugin's window set), UiPollEventsFn (<c>int (uint8_t* buffer, int capacity, int* remaining)</c>, its
++    /// windows' events) and UiGetInfoFn (<c>int (UiInfoNative* info)</c>): none by default. A host that draws script
++    /// windows sets them before loading; they find their caller through <see cref="Calling"/>.
++    /// </summary>
++    public IntPtr UiSubmit { get; set; }
++    /// <inheritdoc cref="UiSubmit"/>
++    public IntPtr UiPollEvents { get; set; }
++    /// <inheritdoc cref="UiSubmit"/>
++    public IntPtr UiGetInfo { get; set; }
++
++    /// <summary>The name of the plugin being called now, or null between calls: who calls a table entry that answers its caller.</summary>
++    public string? Calling => _calling?.Name;
++
+     public PluginHost(HostContext ctx)
+     {
+         _ctx = ctx;
+@@ -200,6 +215,9 @@ public sealed unsafe class PluginHost : IDisposable
+         if (PanelDragWithLastItem != IntPtr.Zero) _api->PanelDragWithLastItemFn = PanelDragWithLastItem;
+         if (SetPanelPopOut != IntPtr.Zero) _api->SetPanelPopOutFn = SetPanelPopOut;
+         if (DropTarget != IntPtr.Zero) _api->DropTargetFn = DropTarget;
++        if (UiSubmit != IntPtr.Zero) _api->UiSubmitFn = UiSubmit;
++        if (UiPollEvents != IntPtr.Zero) _api->UiPollEventsFn = UiPollEvents;
++        if (UiGetInfo != IntPtr.Zero) _api->UiGetInfoFn = UiGetInfo;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)

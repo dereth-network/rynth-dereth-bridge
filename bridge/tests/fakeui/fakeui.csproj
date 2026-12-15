@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A stand-in plugin for the sidecar's script-window tests: a window of the engine's script windows (API v71),
+    written and submitted by RynthSort's own display-list writer and host (compiled in unchanged), with a line of
+    text and a button whose press it says through the host's log.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>fakeui</AssemblyName>
+    <RootNamespace>FakeUi</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\third_party\RynthCore\src\RynthCore.PluginSdk\RynthCore.PluginSdk.csproj" />
+    <Compile Include="..\..\..\third_party\RynthSuite\Plugins\RynthCore.Plugin.RynthSort\Ui\UiFormat.cs" Link="Ui\UiFormat.cs" />
+    <Compile Include="..\..\..\third_party\RynthSuite\Plugins\RynthCore.Plugin.RynthSort\Ui\UiWindow.cs" Link="Ui\UiWindow.cs" />
+    <Compile Include="..\..\..\third_party\RynthSuite\Plugins\RynthCore.Plugin.RynthSort\Ui\UiHost.cs" Link="Ui\UiHost.cs" />
+  </ItemGroup>
+</Project>

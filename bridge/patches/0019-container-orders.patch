@@ -1,0 +1,143 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Objects.cs b/src/RynthCore.Headless/Host/HostApi.Objects.cs
+index 6c20746..c64dd54 100644
+--- a/src/RynthCore.Headless/Host/HostApi.Objects.cs
++++ b/src/RynthCore.Headless/Host/HostApi.Objects.cs
+@@ -523,7 +523,9 @@ internal static unsafe partial class HostApi
+ 
+     /// <summary>
+     /// v80: the player's main pack in server slot order (slotKind 0: ordinary items; 1: side packs
+-    /// and foci). -1 for any other container (no full list kept) or bad arguments.
++    /// and foci); another container's items (slotKind 0) in the order its ViewContents listed them,
++    /// kept with the moves since (a side pack's from login, a chest's once opened). -1 for a container
++    /// whose contents were never listed, or bad arguments.
+     /// </summary>
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+     private static int ObjGetContainerOrder(uint containerId, int slotKind, uint* ids, int maxIds)
+@@ -534,8 +536,17 @@ internal static unsafe partial class HostApi
+             HostContext? c = Ctx;
+             if (c == null) return -1;
+             PlayerState p = c.World.Player;
+-            if (containerId != p.Id || !p.DescriptionReceived) return -1;
+-            IReadOnlyList<uint> order = slotKind == 1 ? p.SidePackOrder : p.MainPackOrder;
++            IReadOnlyList<uint>? order;
++            if (containerId == p.Id)
++            {
++                if (!p.DescriptionReceived) return -1;
++                order = slotKind == 1 ? p.SidePackOrder : p.MainPackOrder;
++            }
++            else
++            {
++                order = slotKind == 0 ? c.World.ContainerOrder(containerId) : null;
++                if (order == null) return -1;
++            }
+             int n = Math.Min(order.Count, maxIds);
+             for (int i = 0; i < n; i++) ids[i] = order[i];
+             return order.Count;
+diff --git a/src/RynthCore.Headless/World/WorldState.cs b/src/RynthCore.Headless/World/WorldState.cs
+index 86fc936..63f6432 100644
+--- a/src/RynthCore.Headless/World/WorldState.cs
++++ b/src/RynthCore.Headless/World/WorldState.cs
+@@ -35,6 +35,22 @@ public sealed class WorldState
+     /// <summary>The container the player last opened (ViewContents), 0 if none.</summary>
+     public uint OpenContainer { get; internal set; }
+ 
++    // Each container's items in its slot order: the list its ViewContents gave (the server sends one for each side
++    // pack at login, and for a container the player opens), kept with the moves since. The player's own lists are
++    // PlayerState's (MainPackOrder, SidePackOrder).
++    private readonly Dictionary<uint, List<uint>> _containerOrders = new();
++
++    /// <summary>A container's items in its slot order, or null when its contents were never listed.</summary>
++    public IReadOnlyList<uint>? ContainerOrder(uint container) =>
++        _containerOrders.TryGetValue(container, out List<uint>? order) ? order : null;
++
++    /// <summary>The item is in no container's list any more (the player's own ones included).</summary>
++    private void Unplace(uint item)
++    {
++        Player.RemoveFromPack(item);
++        foreach (List<uint> order in _containerOrders.Values) order.Remove(item);
++    }
++
+     public event Action<WorldObject>? ObjectCreated;
+     public event Action<WorldObject>? ObjectUpdated;
+     /// <summary>SetState changed an object's physics state (doors opening/closing, ...).</summary>
+@@ -118,7 +134,7 @@ public sealed class WorldState
+             case Opcode.ObjectDelete:
+                 if (WorldMessages.TryU32(b, out uint del) && _objects.Remove(del))
+                 {
+-                    Player.RemoveFromPack(del);
++                    Unplace(del);
+                     Player.Equipped.Remove(del);
+                     ObjectDeleted?.Invoke(del);
+                 }
+@@ -214,7 +230,7 @@ public sealed class WorldState
+                 if (WorldMessages.TryU32(b, out uint gone))
+                 {
+                     _objects.Remove(gone);
+-                    Player.RemoveFromPack(gone);
++                    Unplace(gone);
+                     Player.Equipped.Remove(gone);
+                     ObjectDeleted?.Invoke(gone);
+                 }
+@@ -297,15 +313,15 @@ public sealed class WorldState
+                     o.WieldedLocation = 0;
+                     o.Position = null;
+                     Player.Equipped.Remove(item);
++                    Unplace(item);
+                     if (container == Player.Id)
+                     {
+-                        Player.RemoveFromPack(item);
+                         List<uint> list = ctype == 0 ? Player.MainPack : Player.SidePacks;
+                         list.Insert(Math.Clamp(slot, 0, list.Count), item);
+                     }
+-                    else
++                    else if (_containerOrders.TryGetValue(container, out List<uint>? order))
+                     {
+-                        Player.RemoveFromPack(item);
++                        order.Insert(Math.Clamp(slot, 0, order.Count), item);
+                     }
+                     ObjectUpdated?.Invoke(o);
+                 }
+@@ -318,7 +334,7 @@ public sealed class WorldState
+                     o.WielderId = Player.Id;
+                     o.ContainerId = 0;
+                     o.WieldedLocation = (uint)loc;
+-                    Player.RemoveFromPack(wItem);
++                    Unplace(wItem);
+                     Player.Equipped[wItem] = (uint)loc;
+                     ObjectUpdated?.Invoke(o);
+                 }
+@@ -329,7 +345,7 @@ public sealed class WorldState
+                 {
+                     dObj.ContainerId = 0;
+                     dObj.WielderId = 0;
+-                    Player.RemoveFromPack(dropped);
++                    Unplace(dropped);
+                     Player.Equipped.Remove(dropped);
+                     ObjectUpdated?.Invoke(dObj);
+                 }
+@@ -338,8 +354,15 @@ public sealed class WorldState
+             case WorldEvent.ViewContents:
+                 if (r.U32(out uint vc) && r.ListCount(out int n, 8))
+                 {
++                    var listed = new List<uint>(n);
+                     for (int i = 0; i < n; i++)
+-                        if (r.U32(out uint cid) && r.U32(out _)) GetOrStub(cid).ContainerId = vc;
++                        if (r.U32(out uint cid) && r.U32(out _))
++                        {
++                            GetOrStub(cid).ContainerId = vc;
++                            if (vc != Player.Id) Unplace(cid);
++                            listed.Add(cid);
++                        }
++                    if (vc != Player.Id) _containerOrders[vc] = listed;
+                     OpenContainer = vc;
+                     ContainerOpened?.Invoke(vc);
+                 }
+@@ -568,7 +591,7 @@ public sealed class WorldState
+     internal bool ForgetObject(uint id)
+     {
+         if (!_objects.Remove(id)) return false;
+-        Player.RemoveFromPack(id);
++        Unplace(id);
+         Player.Equipped.Remove(id);
+         return true;
+     }

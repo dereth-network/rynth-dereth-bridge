@@ -1,0 +1,14 @@
+diff --git a/src/RynthCore.Headless/Net/UdpLink.cs b/src/RynthCore.Headless/Net/UdpLink.cs
+index ce6add7..c9ff387 100644
+--- a/src/RynthCore.Headless/Net/UdpLink.cs
++++ b/src/RynthCore.Headless/Net/UdpLink.cs
+@@ -27,7 +27,8 @@ public sealed class UdpLink : IDatagramLink, IDisposable
+         _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false };
+         if (OperatingSystem.IsWindows())
+             _socket.IOControl(SioUdpConnReset, new byte[4], null);   // an ICMP "port unreachable" must not break receives
+-        _socket.Bind(new IPEndPoint(IPAddress.Any, 0));
++        // A loopback server gets a loopback-bound socket (no wildcard bind).
++        _socket.Bind(new IPEndPoint(IPAddress.IsLoopback(host) ? IPAddress.Loopback : IPAddress.Any, 0));
+     }
+ 
+     public static UdpLink Open(string host, int port)

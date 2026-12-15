@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A stand-in for RynthNav, for the RynthNav face's test: it reports the name "RynthNav" (the face's
+    data source looks its exports up by that name), answers RynthNavGetStatusJson with a pose and a loaded
+    tile, and logs each command through the host's log.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>fakenav</AssemblyName>
+    <RootNamespace>FakeNav</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\third_party\RynthCore\src\RynthCore.PluginSdk\RynthCore.PluginSdk.csproj" />
+  </ItemGroup>
+</Project>

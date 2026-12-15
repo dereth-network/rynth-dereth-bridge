@@ -1,0 +1,482 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Actions.cs b/src/RynthCore.Headless/Host/HostApi.Actions.cs
+index b00af89..31eb3e4 100644
+--- a/src/RynthCore.Headless/Host/HostApi.Actions.cs
++++ b/src/RynthCore.Headless/Host/HostApi.Actions.cs
+@@ -84,6 +84,7 @@ internal static unsafe partial class HostApi
+ 
+         // confirmations
+         api->ArmConfirmationFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, int, int, int>)&ActArmConfirmation;
++        api->GetPlayerPickFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int>)&ActGetPlayerPick;
+         api->GetLastConfirmationFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int*, int*, int*, int>)&ActGetLastConfirmation;
+     }
+ 
+@@ -334,6 +335,17 @@ internal static unsafe partial class HostApi
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+     private static int ActArmConfirmation(uint type, int minPercent, int timeoutMs) => RunAct(c => c.ActArmConfirmation(type, minPercent, timeoutMs), 0);
+ 
++    /// <summary>v100: the player's last pick (its sequence number, 0 none yet); either pointer may be null.</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int ActGetPlayerPick(uint* objectId, uint* kind)
++    {
++        uint o = 0, k = 0;
++        int seq = RunAct(c => c.PlayerPick(out o, out k), 0);
++        if (objectId != null) *objectId = o;
++        if (kind != null) *kind = k;
++        return seq;
++    }
++
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+     private static int ActGetLastConfirmation(uint* type, uint* contextId, int* percent, int* outcome, int* ageMs)
+     {
+diff --git a/src/RynthCore.Headless/Host/HostApi.Objects.cs b/src/RynthCore.Headless/Host/HostApi.Objects.cs
+index e50acaf..6c20746 100644
+--- a/src/RynthCore.Headless/Host/HostApi.Objects.cs
++++ b/src/RynthCore.Headless/Host/HostApi.Objects.cs
+@@ -27,6 +27,7 @@ internal static unsafe partial class HostApi
+ 
+     static partial void FillObjects(RynthCoreApiNative* api)
+     {
++        api->GetCreatureAttributesFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, uint*, uint*, int>)&GetCreatureAttributes;
+         api->GetObjectNameFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, IntPtr>)&ObjGetName;
+         api->GetObjectPositionFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, uint*, float*, float*, float*, int>)&ObjGetPosition;
+         api->GetItemTypeFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, uint*, int>)&ObjGetItemType;
+@@ -574,4 +575,18 @@ internal static unsafe partial class HostApi
+         }
+         catch { return -1; }
+     }
++
++    /// <summary>v100: a creature's six attributes from its last successful assess (Strength .. Self) and the profile's
++    /// enchantment bits; 1 known, 0 none. Written only when known; either pointer may be null.</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetCreatureAttributes(uint id, uint* values, uint* enchantBits)
++    {
++        var got = new uint[6];
++        uint bits = 0;
++        int ok = RunAct(c => c.TryGetCreatureAttributes(id, got, out bits) ? 1 : 0, 0);
++        if (ok == 0) return 0;
++        if (values != null) for (int i = 0; i < 6; i++) values[i] = got[i];
++        if (enchantBits != null) *enchantBits = bits;
++        return 1;
++    }
+ }
+diff --git a/src/RynthCore.Headless/Host/HostApi.Server.cs b/src/RynthCore.Headless/Host/HostApi.Server.cs
+index 0bbc05c..edb958e 100644
+--- a/src/RynthCore.Headless/Host/HostApi.Server.cs
++++ b/src/RynthCore.Headless/Host/HostApi.Server.cs
+@@ -6,7 +6,13 @@
+ //      RynthPluginOnServerMessage export, queued with its other events;
+ //    - GetServerStateJson (v86): the engine's server list, schema 1: this host knows no
+ //      servers, so none is active (a retail-like world), with the world the server named;
+-//    - GetVTankState (v74): 0, as the engine answers without Decal: there is no VTank here.
++//    - GetVTankState (v74): 0, as the engine answers without Decal: there is no VTank here;
++//    - AcPanel (v90): the client's own pages through the world source (IRetailPanels), by the
++//      ids AC's panel notices use; none: -1;
++//    - SetAmbientLightFloor / GetAmbientLight (v91): 0, the engine's answer when its hook isn't
++//      live: this host draws no world;
++//    - the web panel (v94): Unavailable to open, StaleHandle for a handle (none was ever given),
++//      and status None.
+ // ============================================================================
+ 
+ using System.Runtime.CompilerServices;
+@@ -24,6 +30,78 @@ internal static unsafe partial class HostApi
+         api->SetServerMessageInterestFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, int, uint*, int, int>)&SetServerMessageInterest;
+         api->GetServerStateJsonFn = (IntPtr)(delegate* unmanaged[Cdecl]<byte*, int, int>)&GetServerStateJson;
+         api->GetVTankStateFn = (IntPtr)(delegate* unmanaged[Cdecl]<int*, int>)&GetVTankState;
++        api->AcPanelFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, int, int>)&AcPanel;
++        api->SetAmbientLightFloorFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint, int>)&SetAmbientLightFloor;
++        api->GetAmbientLightFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int>)&GetAmbientLight;
++        api->WebPanelOpenFn = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, int>)&WebPanelOpen;
++        api->WebPanelNavigateFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, byte*, int>)&WebPanelNavigate;
++        api->WebPanelCloseFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, int>)&WebPanelClose;
++        api->WebPanelGetStateFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, WebPanelStateNative*, int>)&WebPanelGetState;
++    }
++
++    /// <summary>The client's page for each of AC's panel ids (RynthAcPanel); the others (the book, link status,
++    /// vitae) have none here.</summary>
++    internal static string? PageOfAcPanel(int id) => id switch
++    {
++        3 => "character_info",
++        4 or 5 => "effects",
++        7 => "inventory",
++        10 => "options",
++        11 => "character",
++        12 => "social",
++        13 => "spellbook",
++        14 => "help",
++        16 => "map",
++        25 => "quests",
++        _ => null,
++    };
++
++    /// <summary>op 0 asks (1 open, 0 closed, -1 none), 1 toggles, 2 opens, 3 closes (1 queued, -1 refused).</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int AcPanel(int id, int op)
++    {
++        if (op is < 0 or > 3 || PageOfAcPanel(id) is not string page) return -1;
++        return RunAct(c =>
++        {
++            if (c.Session.Panels is not { } panels) return -1;
++            if (op == 0) return panels.IsOpen(page);
++            return panels.Request(page, op switch { 2 => true, 3 => false, _ => null }) ? 1 : -1;
++        }, -1);
++    }
++
++    /// <summary>The hook isn't live here: 0.</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int SetAmbientLightFloor(uint rgb) => 0;
++
++    /// <summary>The hook isn't live here: 0, both colours 0.</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetAmbientLight(uint* client, uint* applied)
++    {
++        if (client != null) *client = 0;
++        if (applied != null) *applied = 0;
++        return 0;
++    }
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int WebPanelOpen(IntPtr open) => open == IntPtr.Zero ? (int)WebPanelResult.BadArgs : (int)WebPanelResult.Unavailable;
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int WebPanelNavigate(int handle, byte* url) => (int)WebPanelResult.StaleHandle;
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int WebPanelClose(int handle) => (int)WebPanelResult.StaleHandle;
++
++    /// <summary>No panel was ever opened: status None.</summary>
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int WebPanelGetState(int handle, WebPanelStateNative* state)
++    {
++        if (state == null) return -1;
++        uint size = state->Size;
++        *state = default;
++        state->Size = size;
++        state->Handle = handle;
++        state->Status = (int)WebPanelStatus.None;
++        return (int)WebPanelStatus.None;
+     }
+ 
+     /// <summary>1 with the server's last reading (ratio 0..1, its age in ms); 0 without (-1, 0xFFFFFFFF).</summary>
+diff --git a/src/RynthCore.Headless/Host/HostApi.cs b/src/RynthCore.Headless/Host/HostApi.cs
+index 3207d0c..b40484c 100644
+--- a/src/RynthCore.Headless/Host/HostApi.cs
++++ b/src/RynthCore.Headless/Host/HostApi.cs
+@@ -1,6 +1,6 @@
+ // ============================================================================
+ //  RynthCore.Headless - Host/HostApi.cs
+-//  The RynthCore plugin API table (RynthCoreApiNative, version 93) for headless
++//  The RynthCore plugin API table (RynthCoreApiNative, version 100) for headless
+ //  plugins. Each area fills its own slots from its own file (HostApi.Objects.cs,
+ //  HostApi.Player.cs, HostApi.Actions.cs, ...); a slot left empty reads as "not
+ //  available" to the SDK's Has* checks, which is the right answer for everything this
+@@ -20,7 +20,7 @@ namespace RynthCore.Headless.Host;
+ 
+ internal static unsafe partial class HostApi
+ {
+-    public const uint ApiVersion = 93;
++    public const uint ApiVersion = 100;
+ 
+     // Client hook flags the engine reports (bits 0..16); everything this host implements.
+     private const uint AllClientHooks = 0x1FFFF;
+diff --git a/src/RynthCore.Headless/Host/HostContext.Actions.cs b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+index e4b1b19..b6d7abb 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Actions.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+@@ -54,7 +54,11 @@ public sealed partial class HostContext
+     // MergeStackStatus codes (never renumber: ABI).
+     public const int MergeNone = 0, MergeQueued = 1, MergeSent = 2, MergeTargetFull = 3, MergeFailed = 4, MergeQueueFull = 5;
+     // ConfirmationOutcome codes (ABI).
+-    public const int ConfirmNone = 0, ConfirmShown = 1, ConfirmAccepted = 2, ConfirmDeclined = 3, ConfirmSendFailed = 4;
++    public const int ConfirmNone = 0, ConfirmShown = 1, ConfirmAccepted = 2, ConfirmDeclined = 3, ConfirmSendFailed = 4,
++        ConfirmAcceptedSticky = 5;
++    /// <summary>v97: OR'ed into ArmConfirmation's minPercent, the sticky arm: it answers Yes at its minimum, leaves
++    /// anything below to the client and stays armed.</summary>
++    public const int ConfirmArmLeaveBelow = 0x100;
+ 
+     private int _actBusy;
+     private long _actBusyChangedMs;
+@@ -74,6 +78,11 @@ public sealed partial class HostContext
+     private uint _actArmedType;
+     private int _actArmedMinPercent;
+     private long _actArmedUntil;
++    // The sticky arm (v97): its own slot, which the one-shot's arm and disarm never touch.
++    private bool _actSticky;
++    private uint _actStickyType;
++    private int _actStickyMinPercent;
++    private long _actStickyUntil;
+     private int _actConfirmSeq, _actConfirmPercent = -1, _actConfirmOutcome;
+     private uint _actConfirmType, _actConfirmContext;
+     private long _actConfirmAt;
+@@ -89,6 +98,7 @@ public sealed partial class HostContext
+         World.ObjectDeleted += id => { if (id != 0 && id == _actSelected) SetSelection(0); };
+         Session.RawMessage += OnActRawMessage;
+         Session.SelectionChanged += SetSelection;
++        Session.SelectionChanged += NotePlayerPick;
+         Session.StateChanged += s =>
+         {
+             // Out of the world (logout, failure): nothing is owed any more (the engine's ResetSession).
+@@ -96,7 +106,7 @@ public sealed partial class HostContext
+             _actBusy = 0;
+             _actCastSentMs = -1;
+             _actSelected = _actPrevSelected = _actLastSelectTarget = 0;
+-            _actArmed = false;
++            _actArmed = _actSticky = false;
+             _actJumpChargeMs = -1;
+         };
+     }
+@@ -519,6 +529,28 @@ public sealed partial class HostContext
+     // ── selection ───────────────────────────────────────────────────────────
+ 
+     public uint SelectedId => _actSelected;
++
++    private int _pickSeq;
++    private uint _pickObject, _pickKind;
++
++    /// <summary>The player's own selection (a click or the selection keys, as the source tells it apart from what a
++    /// plugin asked for) is a pick of kind 1.</summary>
++    private void NotePlayerPick(uint obj)
++    {
++        if (obj == 0) return;
++        _pickSeq++;
++        _pickObject = obj;
++        _pickKind = 1;
++    }
++
++    /// <summary>The player's last pick: its sequence number (0 none yet), the object and its kind (1 a selection of
++    /// the player's own). The source only tells a change of selection, so the same object picked again is no new pick.</summary>
++    public int PlayerPick(out uint obj, out uint kind)
++    {
++        obj = _pickObject;
++        kind = _pickKind;
++        return _pickSeq;
++    }
+     public uint PreviousSelectedId => _actPrevSelected;
+ 
+     /// <summary>The engine's SelectItem: the same target again within SelectDedupeMs is a no-op (still 1).</summary>
+@@ -669,13 +701,34 @@ public sealed partial class HostContext
+ 
+     // ── confirmations ───────────────────────────────────────────────────────
+ 
++    /// <summary>
++    /// The engine's two arms: a one-shot (minPercent 0-100) answers the next prompt of its type Yes at its minimum,
++    /// else No, and is spent; with <see cref="ConfirmArmLeaveBelow"/> (minimum 1-100) the sticky arm answers Yes at
++    /// its minimum, leaves anything below (or without a percent) to the client, and stays. timeoutMs &lt;= 0 disarms
++    /// the call's slot. 1 armed or disarmed, -3 bad arguments (an unknown flag bit among them).
++    /// </summary>
+     public int ActArmConfirmation(uint type, int minPercent, int timeoutMs)
+     {
+-        if (timeoutMs <= 0) { _actArmed = false; return 1; }
+-        if (type == 0 || minPercent < 0 || minPercent > 100 || timeoutMs > ConfirmationMaxTimeoutMs) return -3;
++        bool sticky = minPercent >= 0 && (minPercent & ConfirmArmLeaveBelow) != 0;
++        if (timeoutMs <= 0)
++        {
++            if (sticky) _actSticky = false;
++            else _actArmed = false;
++            return 1;
++        }
++        int min = minPercent & ~ConfirmArmLeaveBelow;
++        if (type == 0 || minPercent < 0 || min > 100 || timeoutMs > ConfirmationMaxTimeoutMs || (sticky && min < 1)) return -3;
++        if (sticky)
++        {
++            _actSticky = true;
++            _actStickyType = type;
++            _actStickyMinPercent = min;
++            _actStickyUntil = ActNow + timeoutMs;
++            return 1;
++        }
+         _actArmed = true;
+         _actArmedType = type;
+-        _actArmedMinPercent = minPercent;
++        _actArmedMinPercent = min;
+         _actArmedUntil = ActNow + timeoutMs;
+         return 1;
+     }
+@@ -714,13 +767,28 @@ public sealed partial class HostContext
+         _actConfirmPercent = ParseConfirmPercent(text);
+         _actConfirmAt = ActNow;
+         _actConfirmOutcome = ConfirmShown;
+-        if (!_actArmed || _actArmedType != type || ActNow > _actArmedUntil) return;
+-        _actArmed = false;
+-        bool accept = _actArmedMinPercent <= 0 || (_actConfirmPercent >= 0 && _actConfirmPercent >= _actArmedMinPercent);
++        if (_actArmed && ActNow > _actArmedUntil) _actArmed = false;
++        if (_actSticky && ActNow > _actStickyUntil) _actSticky = false;
++        bool accept;
++        int outcome;
++        if (_actArmed && _actArmedType == type)
++        {
++            // The one-shot goes first, and is spent.
++            _actArmed = false;
++            accept = _actArmedMinPercent <= 0 || (_actConfirmPercent >= 0 && _actConfirmPercent >= _actArmedMinPercent);
++            outcome = accept ? ConfirmAccepted : ConfirmDeclined;
++        }
++        else if (_actSticky && _actStickyType == type && _actConfirmPercent >= _actStickyMinPercent)
++        {
++            // The sticky arm says Yes at its minimum and stays; below it the prompt is the client's.
++            accept = true;
++            outcome = ConfirmAcceptedSticky;
++        }
++        else return;
+         if (!ActInWorld) { _actConfirmOutcome = ConfirmSendFailed; return; }
+         Session.ConfirmationResponse(type, context, accept);
+-        _actConfirmOutcome = accept ? ConfirmAccepted : ConfirmDeclined;
+-        Log($"[host] confirmation type {type} ctx 0x{context:X8} percent {_actConfirmPercent}: answered {(accept ? "yes" : "no")}");
++        _actConfirmOutcome = outcome;
++        Log($"[host] confirmation type {type} ctx 0x{context:X8} percent {_actConfirmPercent}: answered {(accept ? "yes" : "no")}{(outcome == ConfirmAcceptedSticky ? " (sticky)" : "")}");
+     }
+ 
+     /// <summary>"... a 38 percent chance ..." -> 38; -1 when the text has no "N percent".</summary>
+diff --git a/src/RynthCore.Headless/Host/HostContext.Objects.cs b/src/RynthCore.Headless/Host/HostContext.Objects.cs
+index a8f8b57..f9eaed6 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Objects.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Objects.cs
+@@ -29,6 +29,7 @@ public sealed partial class HostContext
+     private readonly Dictionary<uint, bool> _objMotionOn = new();
+     private readonly Dictionary<uint, long> _objHeardMs = new();          // NowMs of the server's last message about it
+     private readonly Dictionary<uint, (float Ratio, long AtMs)> _objHealthRead = new(); // the server's last UpdateHealth, on the source's clock
++    private readonly Dictionary<uint, (uint[] Values, uint EnchantBits)> _objAttributes = new(); // a creature's last successful assess
+ 
+     /// <summary>Doors' On (0x4000000B) / Off (0x4000000C) forward commands, by their low 16 bits as UpdateMotion carries them.</summary>
+     private const uint MotionOnLow = 0x000B, MotionOffLow = 0x000C;
+@@ -84,6 +85,9 @@ public sealed partial class HostContext
+                 v = new TargetVitals(Math.Min(d.Health, d.HealthMax), d.HealthMax, d.Stamina, d.StaminaMax, d.Mana, d.ManaMax);
+                 _objVitals[d.ObjectId] = v.Value;
+             }
++            // Only a successful assess shows the attributes; a failed roll keeps the last ones.
++            if (d.Success && d.Attributes is { Length: 6 } a)
++                _objAttributes[d.ObjectId] = (a, d.EnchantBits);
+         }
+         // The engine reports an identify's creature profile as a health update too.
+         if (v is { } tv)
+@@ -112,9 +116,30 @@ public sealed partial class HostContext
+             _objMotionOn.Remove(id);
+             _objHeardMs.Remove(id);
+             _objHealthRead.Remove(id);
++            _objAttributes.Remove(id);
+         }
+     }
+ 
++    /// <summary>
++    /// A creature's Strength, Endurance, Quickness, Coordination, Focus and Self from its last successful assess, and
++    /// the profile's enchantment bits (low 16 enchanted, high 16 upward): what the engine's GetCreatureAttributes
++    /// answers. False when it was never assessed successfully.
++    /// </summary>
++    public bool TryGetCreatureAttributes(uint id, Span<uint> values, out uint enchantBits)
++    {
++        lock (_objGate)
++        {
++            if (_objAttributes.TryGetValue(id, out var a))
++            {
++                a.Values.CopyTo(values);
++                enchantBits = a.EnchantBits;
++                return true;
++            }
++        }
++        enchantBits = 0;
++        return false;
++    }
++
+     /// <summary>
+     /// The last health ratio the server sent for <paramref name="id"/> (UpdateHealth, 0..1) and how many ms ago, on
+     /// the source's clock: what the engine's GetMonsterHealth answers. This host probes nothing of its own, so a
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index b95fdc3..caec96f 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -94,6 +94,13 @@ public sealed unsafe class PluginHost : IDisposable
+     /// <inheritdoc cref="PanelTextSize"/>
+     public IntPtr SetPanelPopOut { get; set; }
+ 
++    /// <summary>
++    /// The API table's DropTargetFn (v90: <c>uint (const char* window, float x0, float y0, float x1, float y1, int
++    /// flags, int* dragging)</c>, the object a player let go of over a plugin window's rect): none by default. A host
++    /// that draws the plugins' windows and carries the player's drags sets it before loading.
++    /// </summary>
++    public IntPtr DropTarget { get; set; }
++
+     public PluginHost(HostContext ctx)
+     {
+         _ctx = ctx;
+@@ -192,6 +199,7 @@ public sealed unsafe class PluginHost : IDisposable
+         if (PanelScale != IntPtr.Zero) _api->PanelScaleFn = PanelScale;
+         if (PanelDragWithLastItem != IntPtr.Zero) _api->PanelDragWithLastItemFn = PanelDragWithLastItem;
+         if (SetPanelPopOut != IntPtr.Zero) _api->SetPanelPopOutFn = SetPanelPopOut;
++        if (DropTarget != IntPtr.Zero) _api->DropTargetFn = DropTarget;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)
+diff --git a/src/RynthCore.Headless/Messages/IdentifyDetails.cs b/src/RynthCore.Headless/Messages/IdentifyDetails.cs
+index f4a98d2..a52d101 100644
+--- a/src/RynthCore.Headless/Messages/IdentifyDetails.cs
++++ b/src/RynthCore.Headless/Messages/IdentifyDetails.cs
+@@ -22,6 +22,14 @@ public sealed record IdentifyDetails(uint ObjectId, uint Flags, bool Success, ui
+     uint Health, uint HealthMax, uint Stamina, uint StaminaMax, uint Mana, uint ManaMax)
+ {
+     public bool HasSpellBook => (Flags & 0x10) != 0;
++
++    /// <summary>The creature's Strength, Endurance, Quickness, Coordination, Focus and Self, when the profile shows
++    /// them (null otherwise).</summary>
++    public uint[]? Attributes { get; init; }
++
++    /// <summary>The profile's enchantment bits: which attributes are enchanted (low 16) and which of those upward
++    /// (high 16); 0 when it has none.</summary>
++    public uint EnchantBits { get; init; }
+ }
+ 
+ public static class IdentifyDetailsReader
+@@ -63,14 +71,22 @@ public static class IdentifyDetailsReader
+         {
+             if (!r.U32(out uint cp) || !r.U32(out uint hp) || !r.U32(out uint hpMax)) return true;
+             uint st = 0, stMax = 0, mp = 0, mpMax = 0;
++            uint[]? attributes = null;
+             if ((cp & 0x8) != 0)
+             {
+-                if (!r.Skip(24) || !r.U32(out st) || !r.U32(out mp) || !r.U32(out stMax) || !r.U32(out mpMax)) return true;
++                attributes = new uint[6];
++                for (int i = 0; i < 6; i++)
++                    if (!r.U32(out attributes[i])) return true;
++                if (!r.U32(out st) || !r.U32(out mp) || !r.U32(out stMax) || !r.U32(out mpMax)) return true;
+             }
++            uint bits = 0;
++            if ((cp & 0x1) != 0 && r.U16(out ushort highlights) && r.U16(out ushort colors))
++                bits = highlights | (uint)colors << 16;
+             details = details with
+             {
+                 HasCreatureProfile = true, Health = hp, HealthMax = hpMax,
+                 Stamina = st, StaminaMax = stMax, Mana = mp, ManaMax = mpMax,
++                Attributes = attributes, EnchantBits = bits,
+             };
+         }
+         return true;
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+index 615ee1d..34b59a4 100644
+--- a/src/RynthCore.Headless/Session/IWorldSource.cs
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -114,6 +114,12 @@ public interface IWorldSource
+     /// <summary>The open vendor, read and traded with; null: the source has none.</summary>
+     IVendorDesk? Vendors => null;
+ 
++    // ── the game's own pages (default: none) ────────────────────────────────
++
++    /// <summary>The client's own pages (the pack, the spellbook, the map...), asked about, opened and closed; null:
++    /// the source has none.</summary>
++    IRetailPanels? Panels => null;
++
+     // ── trades between players (defaults: none) ─────────────────────────────
+ 
+     /// <summary>The source carries out the trade requests below.</summary>
+@@ -137,3 +143,15 @@ public interface IWorldSource
+     /// <summary>Ends the trade.</summary>
+     bool TradeClose() => false;
+ }
++
++/// <summary>The client's own pages, by the names its interface gives them (inventory, character, spellbook, effects,
++/// map, social, quests, character_info, options, help).</summary>
++public interface IRetailPanels
++{
++    /// <summary>1 open, 0 closed, -1 the interface has no such page (or can't tell yet).</summary>
++    int IsOpen(string page);
++
++    /// <summary>Opens (true), closes (false) or toggles (null) a page; false when it was refused (no such page, or no
++    /// player's gesture behind it).</summary>
++    bool Request(string page, bool? open);
++}

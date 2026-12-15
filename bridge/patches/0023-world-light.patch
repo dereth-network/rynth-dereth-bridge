@@ -1,0 +1,96 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Server.cs b/src/RynthCore.Headless/Host/HostApi.Server.cs
+index 6427112..a5a90eb 100644
+--- a/src/RynthCore.Headless/Host/HostApi.Server.cs
++++ b/src/RynthCore.Headless/Host/HostApi.Server.cs
+@@ -10,8 +10,8 @@
+ //    - CameraAction (v99): the client's camera through the world source (IClientCamera);
+ //    - AcPanel (v90): the client's own pages through the world source (IRetailPanels), by the
+ //      ids AC's panel notices use; none: -1;
+-//    - SetAmbientLightFloor / GetAmbientLight (v91): 0, the engine's answer when its hook isn't
+-//      live: this host draws no world;
++//    - SetAmbientLightFloor / GetAmbientLight (v91): the world's light through the world source
++//      (IWorldLight); a source that draws no world: 0, the engine's answer when its hook isn't live;
+ //    - the web panel (v94): Unavailable to open, StaleHandle for a handle (none was ever given),
+ //      and status None.
+ // ============================================================================
+@@ -80,17 +80,23 @@ internal static unsafe partial class HostApi
+         return RunAct(c => c.Session.Camera is { } camera && camera.Work(action, pressed != 0) ? 1 : 0, 0);
+     }
+
+-    /// <summary>The hook isn't live here: 0.</summary>
++    /// <summary>v91: the floor under the world's ambient light, 0x00RRGGBB (alpha ignored; 0 none), through the world
++    /// source's light: 1 when the source draws the world's light, 0 when it doesn't (no light, or the ask failed).</summary>
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+-    private static int SetAmbientLightFloor(uint rgb) => 0;
++    private static int SetAmbientLightFloor(uint rgb) =>
++        RunAct(c => c.Session.Light is { } light && light.SetFloor(rgb & 0x00FFFFFFu) ? 1 : 0, 0);
+
+-    /// <summary>The hook isn't live here: 0, both colours 0.</summary>
++    /// <summary>v91: the ambient light the source draws the world with, without the floor and with it (0xAARRGGBB): 1
++    /// when the source draws the world's light, 0 when it doesn't (then both 0). Either pointer may be null.</summary>
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+     private static int GetAmbientLight(uint* client, uint* applied)
+     {
+-        if (client != null) *client = 0;
+-        if (applied != null) *applied = 0;
+-        return 0;
++        uint c0 = 0, a0 = 0;
++        int live = RunAct(c => c.Session.Light is { } light && light.TryGet(out c0, out a0) ? 1 : 0, 0);
++        if (live == 0) c0 = a0 = 0;
++        if (client != null) *client = c0;
++        if (applied != null) *applied = a0;
++        return live;
+     }
+
+     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index 9ac925e..d9a43cb 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -532,6 +532,9 @@ public sealed unsafe class PluginHost : IDisposable
+             p.Context?.Unload();
+         }
+         _plugins.Clear();
++        // As the engine does when its plugins unload: a plugin that is gone never leaves the world lit.
++        try { _ctx.Session.Light?.SetFloor(0); }
++        catch { }
+         if (_api != null)
+         {
+             Marshal.FreeHGlobal((IntPtr)_api);
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+index c418352..461730f 100644
+--- a/src/RynthCore.Headless/Session/IWorldSource.cs
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -99,6 +99,10 @@ public interface IWorldSource
+     /// <summary>The client's camera, worked as its own keys work it; null: the source has none.</summary>
+     IClientCamera? Camera => null;
+
++    /// <summary>The light the client draws the world with: a floor under its ambient light, and the light it draws;
++    /// null: the source draws no world.</summary>
++    IWorldLight? Light => null;
++
+     /// <summary>A plugin selected something (the host has already made it its selection).</summary>
+     void Select(uint obj) { }
+
+@@ -203,3 +207,21 @@ public interface IClientCamera
+     /// </summary>
+     bool Work(int action, bool pressed);
+ }
++
++/// <summary>The light the client draws the world with.</summary>
++public interface IWorldLight
++{
++    /// <summary>
++    /// Sets the floor under the world's ambient light, 0x00RRGGBB (0: none): from the next frame each channel is drawn at
++    /// least that bright. One floor for every plugin, the last one set. False when the client draws no world light (the
++    /// floor is still asked for).
++    /// </summary>
++    bool SetFloor(uint rgb);
++
++    /// <summary>
++    /// The ambient light the client draws the world with without the floor (<paramref name="client"/>) and with it
++    /// (<paramref name="applied"/>), 0xAARRGGBB as the engine gives them; both 0 while no world is drawn. False when the
++    /// client draws no world light (then both are 0).
++    /// </summary>
++    bool TryGet(out uint client, out uint applied);
++}

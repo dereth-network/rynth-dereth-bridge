@@ -1,0 +1,48 @@
+id = "rynth.dereth-bridge"
+name = "Rynth Dereth Bridge"
+version = "0.1.0"
+api = "0.16"
+game = "dereth"
+description = "Runs your own Rynth install's plugins (RynthAi and the rest) in Dereth."
+authors = ["Dereth Network"]
+license = "MIT"
+contexts = ["pregame", "world"]
+
+[permissions]
+"ui.camera" = "Turns and zooms the camera for the Rynth plugins that ask."
+
+[process]
+command = ["rynth-dereth-bridge.exe"]
+platforms = ["windows"]
+
+# Your Rynth install's own files, which the launcher offers to copy into this plugin's data folder,
+# where its RynthAi reads them (RYNTHSUITE_DIR is the data folder's RynthSuite).
+[[import]]
+name = "RynthAi settings profiles"
+from = ['C:\Games\RynthSuite\RynthAi\SettingsProfiles']
+into = "RynthSuite/RynthAi/SettingsProfiles"
+kinds = ["json", "txt"]
+
+[[import]]
+name = "RynthAi metas"
+from = ['C:\Games\RynthSuite\RynthAi\MetaFiles']
+into = "RynthSuite/RynthAi/MetaFiles"
+kinds = ["af", "met"]
+
+[[import]]
+name = "RynthAi navs"
+from = ['C:\Games\RynthSuite\RynthAi\NavProfiles']
+into = "RynthSuite/RynthAi/NavProfiles"
+kinds = ["nav"]
+
+[[import]]
+name = "RynthAi loot profiles"
+from = ['C:\Games\RynthSuite\RynthAi\LootProfiles']
+into = "RynthSuite/RynthAi/LootProfiles"
+kinds = ["utl"]
+
+[[import]]
+name = "RynthAi buff profiles"
+from = ['C:\Games\RynthSuite\RynthAi\BuffProfiles']
+into = "RynthSuite/RynthAi/BuffProfiles"
+kinds = ["json"]

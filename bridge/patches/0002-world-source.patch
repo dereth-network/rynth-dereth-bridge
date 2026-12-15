@@ -1,0 +1,295 @@
+diff --git a/src/RynthCore.Headless/Host/HostBridge.cs b/src/RynthCore.Headless/Host/HostBridge.cs
+index d673d9c..f8108a9 100644
+--- a/src/RynthCore.Headless/Host/HostBridge.cs
++++ b/src/RynthCore.Headless/Host/HostBridge.cs
+@@ -76,10 +76,13 @@ public sealed class HostBridge
+         };
+         w.EnchantmentAdded += e => ev.Enqueue(new PluginEvent.EnchantmentAdded(e.SpellId, e.Duration));
+         w.EnchantmentRemoved += id => ev.Enqueue(new PluginEvent.EnchantmentRemoved(id));
+-        w.TransientMessage += t => ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05));
+-        // Refusals that carry only a code: the line retail's chat window shows for them.
+-        w.InventoryFailed += (_, code) => { if (RetailErrorText.For(code) is { } t) ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05)); };
+-        w.Error += (code, text) => { if (text.Length == 0 && RetailErrorText.For(code) is { } t) ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05)); };
++        if (!ctx.Session.PrintsChat)
++        {
++            w.TransientMessage += t => ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05));
++            // Refusals that carry only a code: the line retail's chat window shows for them.
++            w.InventoryFailed += (_, code) => { if (RetailErrorText.For(code) is { } t) ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05)); };
++            w.Error += (code, text) => { if (text.Length == 0 && RetailErrorText.For(code) is { } t) ev.Enqueue(new PluginEvent.ChatWindowText(t, 0x05)); };
++        }
+         w.PlayerTeleported += () => _portalUntil = ctx.NowMs + 1500;
+ 
+         ctx.Session.Chat += line => ev.Enqueue(new PluginEvent.ChatWindowText(ChatText(line), (int)line.ChatType));
+diff --git a/src/RynthCore.Headless/Host/HostContext.Actions.cs b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+index 6377a56..b86f181 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Actions.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Actions.cs
+@@ -88,6 +88,7 @@ public sealed partial class HostContext
+         World.InventoryFailed += (item, err) => RecordWeenieError(WorldEvent.InventoryServerSaveFailed, err, item);
+         World.ObjectDeleted += id => { if (id != 0 && id == _actSelected) SetSelection(0); };
+         Session.RawMessage += OnActRawMessage;
++        Session.SelectionChanged += SetSelection;
+         Session.StateChanged += s =>
+         {
+             // Out of the world (logout, failure): nothing is owed any more (the engine's ResetSession).
+@@ -497,6 +498,7 @@ public sealed partial class HostContext
+         if (obj == _actSelected) return;
+         _actPrevSelected = _actSelected;
+         _actSelected = obj;
++        Session.Select(obj);
+         Events.Enqueue(new PluginEvent.SelectedTargetChange(_actSelected, _actPrevSelected));
+     }
+ 
+@@ -514,6 +516,7 @@ public sealed partial class HostContext
+         _actLastChatMs = now;
+         Log($"[chat] {line}");
+         Events.Enqueue(new PluginEvent.ChatWindowText(line, chatType));
++        Session.Print(line, chatType);
+         return true;
+     }
+ 
+@@ -531,6 +534,7 @@ public sealed partial class HostContext
+             finally { _actInChatPreDispatch = false; }
+         }
+         if (!ActInWorld) return false;
++        if (Session.SendChatLine(line)) return true;
+         ChatRoute r = ChatLineRouter.Route(line);
+         switch (r.Kind)
+         {
+diff --git a/src/RynthCore.Headless/Host/HostContext.Objects.cs b/src/RynthCore.Headless/Host/HostContext.Objects.cs
+index 05f9f91..233e4d2 100644
+--- a/src/RynthCore.Headless/Host/HostContext.Objects.cs
++++ b/src/RynthCore.Headless/Host/HostContext.Objects.cs
+@@ -188,7 +188,7 @@ public sealed partial class HostContext
+             Log($"RemoveClientObject 0x{id:X8}: refused - {why}.");
+             return 0;
+         }
+-        if (!World.ForgetObject(id)) return 0;
++        if (!Session.Forget(id)) return 0;
+         ForgetObjectState(id);
+         Events.Enqueue(new PluginEvent.DeleteObject(id));
+         return 1;
+diff --git a/src/RynthCore.Headless/Host/HostContext.cs b/src/RynthCore.Headless/Host/HostContext.cs
+index 26fa935..b051ae8 100644
+--- a/src/RynthCore.Headless/Host/HostContext.cs
++++ b/src/RynthCore.Headless/Host/HostContext.cs
+@@ -27,7 +27,7 @@ public sealed partial class HostContext
+     /// <summary>The context of the plugin call in progress (or the last one created).</summary>
+     public static HostContext? Current => _current ?? _fallback;
+ 
+-    public ClientSession Session { get; }
++    public IWorldSource Session { get; }
+     public WorldState World => Session.World;
+     public GeometryWalk? Geometry { get; }
+     public SpellTable? Spells { get; }
+@@ -38,7 +38,7 @@ public sealed partial class HostContext
+     /// <summary>Milliseconds on the session's clock (same clock the session uses).</summary>
+     public long NowMs => Environment.TickCount64;
+ 
+-    public HostContext(ClientSession session, string accountName, GeometryWalk? geometry, SpellTable? spells)
++    public HostContext(IWorldSource session, string accountName, GeometryWalk? geometry, SpellTable? spells)
+     {
+         Session = session;
+         AccountName = accountName;
+diff --git a/src/RynthCore.Headless/Host/Status/StatusExporter.cs b/src/RynthCore.Headless/Host/Status/StatusExporter.cs
+index 4800e2c..8393884 100644
+--- a/src/RynthCore.Headless/Host/Status/StatusExporter.cs
++++ b/src/RynthCore.Headless/Host/Status/StatusExporter.cs
+@@ -176,7 +176,7 @@ public sealed unsafe class StatusExporter
+     private string StatusJson()
+     {
+         WorldState w = C.World;
+-        ClientSession s = C.Session;
++        IWorldSource s = C.Session;
+         WorldObject? me = w.PlayerObject;
+         bool inWorld = s.State == SessionState.InWorld && me != null;
+         var buf = new ArrayBufferWriter<byte>(4096);
+@@ -439,7 +439,7 @@ public sealed unsafe class StatusExporter
+     private void Apply(string action, string value)
+     {
+         C.Log($"[status] command {action} {value}");
+-        ClientSession s = C.Session;
++        IWorldSource s = C.Session;
+         switch (action.ToLowerInvariant())
+         {
+             case "movestart":
+@@ -488,7 +488,7 @@ public sealed unsafe class StatusExporter
+ 
+     private void Motor(string dir, bool on)
+     {
+-        ClientSession s = C.Session;
++        IWorldSource s = C.Session;
+         switch (dir)
+         {
+             case "forward": s.SetAutoRun(on); break;
+diff --git a/src/RynthCore.Headless/Net/Transport.cs b/src/RynthCore.Headless/Net/Transport.cs
+index 525e57b..edf9490 100644
+--- a/src/RynthCore.Headless/Net/Transport.cs
++++ b/src/RynthCore.Headless/Net/Transport.cs
+@@ -114,11 +114,15 @@ internal sealed unsafe class Transport : IServerMessageSink
+     public void SendLoginRequest(ReadOnlySpan<byte> loginBody)
+         => Emit(Packet.Build(0, PacketFlags.LoginRequest, 0, TimeField, 0, loginBody, null, null, out _));
+ 
++    /// <summary>Every whole message sent (u32 opcode first), as it is queued.</summary>
++    public event Action<ReadOnlyMemory<byte>>? MessageSent;
++
+     /// <summary>Queues one whole message (u32 opcode first); one packet per fragment.</summary>
+     public void SendMessage(ReadOnlySpan<byte> message, ushort queue)
+     {
+         if (_outKeys == null)
+             throw new InvalidOperationException("not connected");
++        MessageSent?.Invoke(message.ToArray());
+         uint fragSeq = ++_fragSeq;
+         int count = Math.Max(1, (message.Length + Fragment.MaxData - 1) / Fragment.MaxData);
+         for (int i = 0; i < count; i++)
+diff --git a/src/RynthCore.Headless/RynthCore.Headless.csproj b/src/RynthCore.Headless/RynthCore.Headless.csproj
+index 7d2912c..287c9ff 100644
+--- a/src/RynthCore.Headless/RynthCore.Headless.csproj
++++ b/src/RynthCore.Headless/RynthCore.Headless.csproj
+@@ -20,6 +20,8 @@
+     <InternalsVisibleTo Include="HeadlessSessionTests" />
+     <InternalsVisibleTo Include="rynth-headless" />
+     <InternalsVisibleTo Include="HeadlessHostTests" />
++    <InternalsVisibleTo Include="rynth-sidecar" />
++    <InternalsVisibleTo Include="RynthSidecar.Tests" />
+   </ItemGroup>
+ 
+   <ItemGroup>
+diff --git a/src/RynthCore.Headless/Session/ClientSession.Drive.cs b/src/RynthCore.Headless/Session/ClientSession.Drive.cs
+index 24a8a71..7d06f21 100644
+--- a/src/RynthCore.Headless/Session/ClientSession.Drive.cs
++++ b/src/RynthCore.Headless/Session/ClientSession.Drive.cs
+@@ -49,7 +49,7 @@ public sealed partial class ClientSession
+     private bool _driveHeadingDirty, _driveHooked;
+ 
+     /// <summary>The session clock (ms), for the host's timers.</summary>
+-    internal long NowMs => _now();
++    public long NowMs => _now();
+ 
+     /// <summary>True while the server is moving the player to something (a use / pickup out of reach).</summary>
+     public bool ServerMoving => Moving && _serverMove;
+diff --git a/src/RynthCore.Headless/Session/ClientSession.cs b/src/RynthCore.Headless/Session/ClientSession.cs
+index 0befaf5..8695ef3 100644
+--- a/src/RynthCore.Headless/Session/ClientSession.cs
++++ b/src/RynthCore.Headless/Session/ClientSession.cs
+@@ -36,7 +36,7 @@ public sealed class SessionOptions
+     public long SilenceTimeoutMs { get; init; } = 45_000;
+ }
+ 
+-public sealed partial class ClientSession
++public sealed partial class ClientSession : IWorldSource
+ {
+     private readonly SessionOptions _opt;
+     private readonly Transport _net;
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+new file mode 100644
+index 0000000..d8a0f33
+--- /dev/null
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -0,0 +1,106 @@
++// ============================================================================
++//  RynthCore.Headless - Session/IWorldSource.cs
++//  Where one character's game comes from, as the plugin host (HostContext, HostBridge,
++//  the status exporter) sees it:
++//
++//    in   the world model, kept from the game's messages (both directions, in the
++//         order the client applied them), the session state and the clocks, the
++//         lines the chat window prints, and the selection when the client owns it;
++//    out  one request for each thing a plugin's action asks the game to do.
++//
++//  ClientSession is the UDP source: its own connection, the server's messages applied
++//  as they arrive, each request sent as a game action, its own walking. Another client
++//  can be the source instead: something fed with that client's raw message stream and
++//  the per-frame facts the wire doesn't carry (the selection, the player's place, the
++//  game clock) applies the same messages to the same WorldState and turns each request
++//  into an action of that client's own. The host's state (busy count, use-done and
++//  error sequences, confirmations) is derived from the messages either way.
++//
++//  The members below "the client owns these" have defaults for a source like
++//  ClientSession, which has no client beside it: the selection and the chat window are
++//  the host's own, and a line no plugin took is routed by the host.
++// ============================================================================
++
++using RynthCore.Headless.World;
++
++namespace RynthCore.Headless.Session;
++
++public interface IWorldSource
++{
++    // ── state ───────────────────────────────────────────────────────────────
++
++    SessionState State { get; }
++    WorldState World { get; }
++    string WorldName { get; }
++
++    /// <summary>The source's clock in milliseconds; the host's action timers run on it.</summary>
++    long NowMs { get; }
++
++    /// <summary>The server's clock now, in seconds (0 before the first time sync).</summary>
++    double ServerTimeNow { get; }
++
++    /// <summary>The player's ground speed in m/s (a launched jump's momentum).</summary>
++    float MoveSpeed { get; }
++
++    /// <summary>Every whole server message (opcode first), before the world model applies it.</summary>
++    event Action<uint, ReadOnlyMemory<byte>>? RawMessage;
++
++    event Action<SessionState>? StateChanged;
++
++    /// <summary>A line for the chat window (speech, tells, emotes, server messages).</summary>
++    event Action<ChatLine>? Chat;
++
++    // ── requests: what the plugins' actions ask the game to do ─────────────
++
++    void Use(uint obj);
++    void UseOn(uint source, uint target);
++    void Identify(uint obj);
++    void QueryHealth(uint obj);
++    void SetCombatMode(uint mode);
++    /// <summary>On a target (the player's own id for a self spell), or untargeted when target is 0.</summary>
++    void Cast(uint spell, uint target);
++    void MeleeAttack(uint target, uint height, float power);
++    void MissileAttack(uint target, uint height, float accuracy);
++    void CancelAttack();
++    void MoveItem(uint item, uint container, int placement);
++    void Wield(uint item, uint equipMask);
++    void Drop(uint item);
++    void Salvage(uint tool, IReadOnlyList<uint> items);
++    void Give(uint target, uint item, int amount);
++    void Merge(uint from, uint to, int amount);
++    void Split(uint stack, uint container, int placement, int amount);
++    void StopViewing(uint container);
++    void ConfirmationResponse(uint type, uint context, bool accept);
++    void Say(string text);
++    void Tell(string target, string message);
++    void Emote(string text);
++    void SoulEmote(string text);
++    void SetAutoRun(bool on);
++    /// <summary>Holds or releases one movement key; false for a motion that isn't one.</summary>
++    bool SetDriveMotion(uint motion, bool on, bool run = true);
++    void StopCompletely();
++    /// <summary>Faces a compass heading (degrees, 0 = north, clockwise).</summary>
++    void FaceHeading(float headingDegrees);
++    /// <summary>A jump: extent 0..1 and the launch velocity (world frame, m/s).</summary>
++    void Jump(float extent, float vx, float vy, float vz);
++
++    // ── the client owns these (defaults: there is no client beside the host) ─
++
++    /// <summary>True when <see cref="Chat"/> carries every line the client's chat window prints (refusals that carry only a code and transient notices included), so the host derives none itself.</summary>
++    bool PrintsChat => false;
++
++    /// <summary>The client's selection changed (the player picked something).</summary>
++    event Action<uint>? SelectionChanged { add { } remove { } }
++
++    /// <summary>A plugin selected something (the host has already made it its selection).</summary>
++    void Select(uint obj) { }
++
++    /// <summary>A plugin printed a line to the chat window (the host has already shown it to the plugins).</summary>
++    void Print(string text, int chatType) { }
++
++    /// <summary>A line no plugin took, sent as the player would type it; false: the host routes it itself.</summary>
++    bool SendChatLine(string line) => false;
++
++    /// <summary>A plugin drops an object the server stopped talking about; true when the world model had it.</summary>
++    bool Forget(uint id) => World.ForgetObject(id);
++}

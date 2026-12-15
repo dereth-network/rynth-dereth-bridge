@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>RemotePlugin.ImGui</RootNamespace>
+    <AssemblyName>RemotePlugin.ImGui</AssemblyName>
+    <Version>0.1.0</Version>
+    <Description>Dear ImGui with no renderer in an out-of-process plugin: its draw data sent as the host's windows of the plugin's own drawing, and the host's input fed back.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- ImGui 1.91.6, with cimgui built for Windows, Linux and macOS (universal). -->
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RemotePlugin.Sdk/RemotePlugin.Sdk.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RemotePlugin.ImGui.Tests" />
+  </ItemGroup>
+</Project>

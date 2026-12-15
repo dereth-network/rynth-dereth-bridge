@@ -1,0 +1,180 @@
+diff --git a/src/RynthCore.Headless/Host/HostApi.Screen.cs b/src/RynthCore.Headless/Host/HostApi.Screen.cs
+new file mode 100644
+index 0000000..124f4d4
+--- /dev/null
++++ b/src/RynthCore.Headless/Host/HostApi.Screen.cs
+@@ -0,0 +1,57 @@
++// ============================================================================
++//  RynthCore.Headless - Host/HostApi.Screen.cs
++//  The screen's slots: GetViewportSize (the part of the window the world is drawn in, else the
++//  window), WorldToScreen (a point of the player's landblock through the camera) and
++//  GetRadarRect (the game's radar), read from the world source's window (ScreenView). With
++//  none, each answers that it can't, as the engine's do before the first frame.
++// ============================================================================
++
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using RynthCore.Headless.Session;
++using RynthCore.PluginSdk;
++
++namespace RynthCore.Headless.Host;
++
++internal static unsafe partial class HostApi
++{
++    static partial void FillScreen(RynthCoreApiNative* api)
++    {
++        api->GetViewportSizeFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int>)&GetViewportSize;
++        api->WorldToScreenFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float*, float*, int>)&WorldToScreen;
++        api->GetRadarRectFn = (IntPtr)(delegate* unmanaged[Cdecl]<int*, int*, int*, int*, int>)&GetRadarRect;
++    }
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetViewportSize(uint* width, uint* height) => RunAct(c =>
++    {
++        if (c.Session.Screen is not { } s || width == null || height == null) return 0;
++        (int w, int h) = s.Camera is { } cam ? (cam.Width, cam.Height) : (s.Width, s.Height);
++        if (w <= 0 || h <= 0) return 0;
++        *width = (uint)w;
++        *height = (uint)h;
++        return 1;
++    }, 0);
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int WorldToScreen(float x, float y, float z, float* sx, float* sy) => RunAct(c =>
++    {
++        if (sx == null || sy == null) return 0;
++        *sx = *sy = 0f;
++        if (c.Session.Screen?.Camera is not { } cam || !cam.Project(x, y, z, out float px, out float py)) return 0;
++        *sx = px;
++        *sy = py;
++        return 1;
++    }, 0);
++
++    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
++    private static int GetRadarRect(int* x0, int* y0, int* x1, int* y1) => RunAct(c =>
++    {
++        if (c.Session.Screen?.Radar is not { } r || x0 == null || y0 == null || x1 == null || y1 == null) return 0;
++        *x0 = r.X;
++        *y0 = r.Y;
++        *x1 = r.X + r.Width;
++        *y1 = r.Y + r.Height;
++        return 1;
++    }, 0);
++}
+diff --git a/src/RynthCore.Headless/Host/HostApi.cs b/src/RynthCore.Headless/Host/HostApi.cs
+index c7b41a8..040f6cc 100644
+--- a/src/RynthCore.Headless/Host/HostApi.cs
++++ b/src/RynthCore.Headless/Host/HostApi.cs
+@@ -36,6 +36,7 @@ internal static unsafe partial class HostApi
+         FillActions(api);
+         FillVendor(api);
+         FillTrade(api);
++        FillScreen(api);
+         return api;
+     }
+ 
+@@ -44,6 +45,7 @@ internal static unsafe partial class HostApi
+     static partial void FillActions(RynthCoreApiNative* api);
+     static partial void FillVendor(RynthCoreApiNative* api);
+     static partial void FillTrade(RynthCoreApiNative* api);
++    static partial void FillScreen(RynthCoreApiNative* api);
+ 
+     private static HostContext? Ctx => HostContext.Current;
+ 
+diff --git a/src/RynthCore.Headless/Host/PluginHost.cs b/src/RynthCore.Headless/Host/PluginHost.cs
+index e46f6f2..d0153fc 100644
+--- a/src/RynthCore.Headless/Host/PluginHost.cs
++++ b/src/RynthCore.Headless/Host/PluginHost.cs
+@@ -66,6 +66,16 @@ public sealed unsafe class PluginHost : IDisposable
+     /// </summary>
+     public IntPtr SetPanelOpen { get; set; }
+ 
++    /// <summary>
++    /// The API table's GetUiColorFn (v89: <c>uint (int token)</c>, the player's colour theme for a plugin's own
++    /// windows) and GetUiFontFn (v89: <c>void* (int font)</c>, an engine font in the shared atlas): none by
++    /// default. A host that draws its plugins' windows with a theme of its own sets them before loading.
++    /// </summary>
++    public IntPtr GetUiColor { get; set; }
++
++    /// <inheritdoc cref="GetUiColor"/>
++    public IntPtr GetUiFont { get; set; }
++
+     public PluginHost(HostContext ctx)
+     {
+         _ctx = ctx;
+@@ -120,6 +130,8 @@ public sealed unsafe class PluginHost : IDisposable
+         if (RenderSettingsDrawer != IntPtr.Zero) _api->RenderSettingsDrawerFn = RenderSettingsDrawer;
+         if (GetIconTexture != IntPtr.Zero) _api->GetIconTextureFn = GetIconTexture;
+         if (SetPanelOpen != IntPtr.Zero) _api->SetPanelOpenFn = SetPanelOpen;
++        if (GetUiColor != IntPtr.Zero) _api->GetUiColorFn = GetUiColor;
++        if (GetUiFont != IntPtr.Zero) _api->GetUiFontFn = GetUiFont;
+         int rc = -1;
+         Call(p, () => rc = ((delegate* unmanaged[Cdecl]<RynthCoreApiNative*, int>)p.Export("RynthPluginInit"))(_api));
+         if (rc != 0)
+diff --git a/src/RynthCore.Headless/Session/IWorldSource.cs b/src/RynthCore.Headless/Session/IWorldSource.cs
+index 6f506f5..615ee1d 100644
+--- a/src/RynthCore.Headless/Session/IWorldSource.cs
++++ b/src/RynthCore.Headless/Session/IWorldSource.cs
+@@ -104,6 +104,11 @@ public interface IWorldSource
+     /// <summary>A plugin drops an object the server stopped talking about; true when the world model had it.</summary>
+     bool Forget(uint id) => World.ForgetObject(id);
+ 
++    // ── the client's window (default: none) ─────────────────────────────────
++
++    /// <summary>The client's window as last told: its size, the camera, the radar; null: the source has none.</summary>
++    ScreenView? Screen => null;
++
+     // ── the open vendor (default: none) ─────────────────────────────────────
+ 
+     /// <summary>The open vendor, read and traded with; null: the source has none.</summary>
+diff --git a/src/RynthCore.Headless/Session/ScreenView.cs b/src/RynthCore.Headless/Session/ScreenView.cs
+new file mode 100644
+index 0000000..2f92402
+--- /dev/null
++++ b/src/RynthCore.Headless/Session/ScreenView.cs
+@@ -0,0 +1,45 @@
++// ============================================================================
++//  RynthCore.Headless - Session/ScreenView.cs
++//  The client's window as a world source with a window beside it can tell it: its size, the
++//  camera the world is drawn with, and where the game's radar is. The plugin API's
++//  GetViewportSize, WorldToScreen and GetRadarRect read it. A source with no window leaves
++//  those slots answering that they can't.
++// ============================================================================
++
++namespace RynthCore.Headless.Session;
++
++/// <summary>
++/// The camera a frame's world is drawn with, in the frame of the player's landblock (metres, Z up):
++/// <paramref name="View"/> takes a point there to the camera's frame and <paramref name="Projection"/>
++/// the camera's to clip space (X and Y from -1 to 1 across the viewport, Y up), each 16 numbers row by
++/// row for column vectors; the viewport is where in the window the world is drawn, in pixels.
++/// </summary>
++public sealed record CameraView(double[] View, double[] Projection, int X, int Y, int Width, int Height)
++{
++    /// <summary>
++    /// The window pixel a point of the player's landblock lands on; false behind the camera (a point
++    /// in front of it but off the viewport still lands, outside it).
++    /// </summary>
++    public bool Project(double x, double y, double z, out float sx, out float sy)
++    {
++        sx = sy = 0f;
++        if (View.Length != 16 || Projection.Length != 16 || Width <= 0 || Height <= 0) return false;
++        Span<double> cam = stackalloc double[4];
++        Span<double> clip = stackalloc double[4];
++        for (int r = 0; r < 4; r++)
++            cam[r] = View[r * 4] * x + View[r * 4 + 1] * y + View[r * 4 + 2] * z + View[r * 4 + 3];
++        for (int r = 0; r < 4; r++)
++            clip[r] = Projection[r * 4] * cam[0] + Projection[r * 4 + 1] * cam[1] + Projection[r * 4 + 2] * cam[2] + Projection[r * 4 + 3] * cam[3];
++        if (clip[3] <= 1e-3) return false;
++        double nx = clip[0] / clip[3], ny = clip[1] / clip[3];
++        sx = (float)(X + (1 + nx) * Width / 2);
++        sy = (float)(Y + (1 - ny) * Height / 2);
++        return true;
++    }
++}
++
++/// <summary>The game's radar on the screen, in pixels.</summary>
++public readonly record struct RadarBox(int X, int Y, int Width, int Height);
++
++/// <summary>The client's window: its client area in pixels, the camera while a world is drawn, the radar while one is shown.</summary>
++public sealed record ScreenView(int Width, int Height, CameraView? Camera, RadarBox? Radar);

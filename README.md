@@ -1,0 +1,127 @@
+# Rynth Dereth Bridge
+
+[![Release](https://github.com/dereth-network/rynth-dereth-bridge/actions/workflows/release.yml/badge.svg)](https://github.com/dereth-network/rynth-dereth-bridge/actions/workflows/release.yml)
+
+Runs the plugins of your own [Rynth](https://github.com/tombohar/RynthCore) install (RynthAi and the
+rest) in [Dereth](https://dereth.network), the Asheron's Call client. Rynth is Tom Bohar's; this
+repository is Dereth Network's, and problems with it belong here, not with Rynth.
+
+It's a stopgap until RynthLink, Rynth's own host for other clients, takes over: a Dereth plugin,
+`rynth.dereth-bridge`, that runs a program beside the client. The program hosts RynthCore's plugin host
+with its world fed by Dereth, loads your installed Rynth plugins from where Rynth's installer put them,
+and draws their windows in Dereth's. It never writes into your Rynth folders.
+
+## For players
+
+- **Needs:** Rynth (RynthCore and RynthSuite) installed on this computer, and a Dereth client that runs
+  plugin programs. Windows only.
+- **Install:** in Dereth's launcher, under Plugins, it is listed among Dereth's own plugins as "Rynth Dereth Bridge".
+  Install it there; it updates on its own as Dereth's own plugins do. Or download
+  `rynth.dereth-bridge-<version>.zip` from this repository's
+  [releases](https://github.com/dereth-network/rynth-dereth-bridge/releases) and add it to the client's
+  plugins.
+- **Turn it on:** `/plugin enable rynth.dereth-bridge`, at the character screen or in the world.
+- **Your profiles:** the launcher offers to import your RynthAi settings profiles, metas, navs, loot and
+  buff profiles from `C:\Games\RynthSuite`. They are copied into the plugin's data folder; your own
+  files are never changed.
+- **Which release:** each release here is built for one Rynth release and says which. When Rynth
+  updates, a new release here follows by itself, usually within a few hours. Until it does, a Rynth
+  whose plugins need a newer host than the bridge's stays off, and its log says so.
+- **Logs:** `plugin-data\rynth.dereth-bridge\logs` in Dereth's settings folder.
+
+The package's own README (`bridge/package/README.md`) lists its settings.
+
+## How a release is made
+
+`.github/workflows/release.yml`, every six hours and by hand:
+
+1. finds the author's newest Rynth release. Each one is a commit on the main branch of
+   [RynthCore](https://github.com/tombohar/RynthCore) and
+   [RynthSuite](https://github.com/tombohar/RynthSuite) whose subject ends "release <n>"
+   (`scripts/rynth.sh`). If a release here already has it, the run stops;
+2. fetches both at that release, applies the patches in `bridge/patches` (a patch that doesn't
+   apply stops the run and names the patch), checks that the release's plugin API is one the bridge
+   serves, and builds and tests the package (`bridge/build.ps1`);
+3. releases it as `<Rynth release>-<n>`, such as `2026.12.13.1-1`, with:
+   - the package's zip and its SHA-256;
+   - `plugins.json`, the plugin list naming that zip;
+   - `pins`, the Rynth releases it was built against.
+
+Dereth's own plugin list includes
+`https://github.com/dereth-network/rynth-dereth-bridge/releases/latest/download/plugins.json`, the
+newest release's list, so Dereth's launcher offers the newest build as one of Dereth's own plugins.
+
+The package's version is the release's numbers fitted into SemVer so that each release is newer
+than the last: `year.(month*100+day).(count*100+n)`. `2026.12.13.1-2` is `2026.1213.102`.
+
+### When a build fails
+
+A failed run shows three ways:
+- the run is red, with the reason at the top of its summary page (for a patch, which one, and where it
+  no longer fits);
+- GitHub mails a failed scheduled run to whoever made the workflow, or last changed its schedule;
+- the run opens an issue here, "The release build failed", or comments on the one still open.
+  Watch this repository (Custom: Issues) to have it mailed to you.
+
+Close the issue once a run succeeds. GitHub turns a schedule off after 60 days without a commit to a
+public repository, and says so by mail; Actions > Release > Enable workflow turns it back on.
+
+## For contributors
+
+### Layout
+
+| Path | What |
+|---|---|
+| `pins` | the Rynth release this repository was last made against: RynthCore's and RynthSuite's release numbers |
+| `scripts/rynth.sh` | finds Rynth's releases, and each one's commit, in the author's repositories |
+| `bridge/patches/` | our changes to RynthCore, as patches, and `apply.sh`, which fetches RynthCore and RynthSuite into `third_party/` (never committed) at the pins and applies them |
+| `bridge/sidecar/` | the program: RynthCore's headless plugin host fed by Dereth's plugin connection |
+| `bridge/sdk/` | the .NET library for Dereth's plugin connection, and its ImGui bridge |
+| `bridge/faces/` | RynthCore's own panels (the meta editor, nav, loot editor and the rest), compiled from RynthCore's source against a facade of ours by a generator (`faces/README.md`) |
+| `bridge/launcher/` | `rynth-dereth-bridge.exe`, the package's program: unpacks the sidecar and starts it, 32-bit |
+| `bridge/package/` | the package's manifest, README, license and notices |
+| `bridge/tests/` | the sidecar's tests, over stand-ins for Rynth's plugins and a login built in code |
+| `bridge/build.ps1` | builds and tests the package for one Rynth release; what the workflow runs |
+| `bridge/install.ps1` | copies a build into a Dereth client's plugins, to try it |
+
+Other bridges to Rynth go beside `bridge/`, each in a folder of its own, sharing `pins`,
+`scripts/` and `third_party/`.
+
+### Building
+
+On Windows, with Git for Windows, the .NET 10 SDK, Rust with the `i686-pc-windows-msvc` target
+(and Visual Studio's C++ tools), and `dereth-plugin`, the author's tool from a Dereth release:
+
+```text
+bridge\build.ps1 -DerethPlugin <path to dereth-plugin.exe>
+bridge\install.ps1
+```
+
+`build.ps1` builds the release `pins` names into `out\`; `-Pins <file>` builds another, and
+`-Release <Rynth release>-<n>` gives the package that release's version, as the workflow does.
+`-SkipTests` skips the tests.
+
+### A new Rynth release
+
+The workflow builds each new release by itself. When it fails:
+
+1. `bash scripts/rynth.sh pins > pins` pins the newest release;
+2. `bash bridge/patches/apply.sh` says which patch no longer applies, and leaves the ones before it
+   applied in `third_party/RynthCore`. Make that one again against the new release: commit the
+   earlier ones there (`git -C third_party/RynthCore commit -qam earlier`), apply it with
+   `git apply --reject`, finish the rejected parts by hand, then write it again with
+   `git -C third_party/RynthCore add -N . && git -C third_party/RynthCore diff > bridge/patches/<its name>`.
+   Run `apply.sh` again for the next;
+3. `bridge\build.ps1` builds it. For the panels it shows what changed in `faces/carried.txt` and
+   `faces/boundary.txt` (`faces/README.md`, "A new RynthCore snapshot");
+4. commit, and run the workflow by hand (with "Release it again" when a release here already has it).
+
+A Rynth release whose plugin API is newer than the bridge serves (`HighestApi` in
+`bridge/sidecar/DerethBridge.cs`) stops the build: the host's table needs the new version's entries first.
+
+## License
+
+MIT, in `LICENSE`, for this repository's own code. The patches change RynthCore's code, which is MIT
+(Copyright (c) 2026 Tom Bohar). RynthCore and RynthSuite are fetched at build time and never kept
+here. What a built package carries of others' is in `bridge/package/THIRD-PARTY-NOTICES.md`, and
+`THIRD-PARTY-NOTICES.md` says what this repository holds of others'.

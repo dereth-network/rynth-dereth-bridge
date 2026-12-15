@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>RynthSidecar.Tests</AssemblyName>
+    <RootNamespace>RynthSidecar.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\sidecar\rynth-sidecar.csproj" />
+    <!-- The stand-in drawing plugin, copied on its own into a folder by the window tests. -->
+    <ProjectReference Include="drawer\drawer.csproj" />
+    <!-- RynthAi's, RynthTracker's, RynthNav's and RynthChat's exports, standing in, for the faces tests. -->
+    <ProjectReference Include="fakeai\fakeai.csproj" />
+    <ProjectReference Include="fakeui\fakeui.csproj" />
+    <ProjectReference Include="faketracker\faketracker.csproj" />
+    <ProjectReference Include="fakenav\fakenav.csproj" />
+    <ProjectReference Include="fakechat\fakechat.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The stand-ins are projects of their own. -->
+    <Compile Remove="drawer/**;fakeai/**;faketracker/**;fakenav/**;fakechat/**;fakeui/**" />
+    <None Remove="drawer/**;fakeai/**;faketracker/**;fakenav/**;fakechat/**;fakeui/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Rynth's own game clock, the calendar its plugins read acclient's clock with (GameClockTests). -->
+    <Compile Include="..\..\third_party\RynthSuite\Plugins\Shared\DerethClock.cs" Link="Rynth\DerethClock.cs" />
+  </ItemGroup>
+</Project>

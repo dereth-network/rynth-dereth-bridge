@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    rynth-sidecar: RynthCore's headless plugin host (plugin loader, table, world model) with its
+    world fed by another client's message stream instead of its own UDP session.
+      record       a UDP session as rynth-headless runs it, with a tap on its message stream
+      replay-host  plays a recording to a mirror-mode client, as the plugin contract's host
+      mirror       the sidecar: a mirror-mode client of a host, its world source fed by the frames
+      compare      two world dumps, or a replay's per-frame digests against its recording
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>RynthSidecar</RootNamespace>
+    <AssemblyName>rynth-sidecar</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RynthSidecar.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\third_party\RynthCore\src\RynthCore.Headless\RynthCore.Headless.csproj" />
+    <ProjectReference Include="..\sdk\RemotePlugin.Sdk\RemotePlugin.Sdk.csproj" />
+    <ProjectReference Include="..\sdk\RemotePlugin.ImGui\RemotePlugin.ImGui.csproj" />
+    <!-- RynthCore's faces: faces/generator/run.sh generates their sources first (bridge/build.ps1 runs it). -->
+    <ProjectReference Include="..\faces\RynthCore.Faces.csproj" />
+  </ItemGroup>
+
+</Project>

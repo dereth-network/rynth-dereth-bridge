@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    RynthCore's engine-drawn faces, compiled unchanged against our facade (faces/README.md):
+    the carried files linked from third_party (faces/generator/run.sh writes carried.props), the copied,
+    carved and stubbed code it generates, faces/facade, and the engine's embedded fonts under their
+    own logical names. It depends on ImGui.NET alone; the sidecar hands the facade what it answers from
+    (FacesHost).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>preview</LangVersion>
+    <AssemblyName>RynthCore.Faces</AssemblyName>
+    <RootNamespace>RynthCore.Engine</RootNamespace>
+    <FacesGen>$(MSBuildThisFileDirectory)../../third_party/build/faces-gen</FacesGen>
+    <Engine>$(MSBuildThisFileDirectory)../../third_party/RynthCore/src/RynthCore.Engine</Engine>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Upstream's code, as upstream writes it. -->
+    <NoWarn>$(NoWarn);CS1591;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0649;CS0169;CS0414;CA1416</NoWarn>
+  </PropertyGroup>
+  <Import Project="$(FacesGen)/carried.props" Condition="Exists('$(FacesGen)/carried.props')" />
+  <ItemGroup>
+    <Compile Include="$(FacesGen)/*.g.cs" Link="Generated/%(Filename)%(Extension)" />
+    <Compile Include="facade/**/*.cs" />
+    <EmbeddedResource Include="$(Engine)/Assets/Fonts/Phosphor.ttf" LogicalName="RynthCore.Engine.Assets.Fonts.Phosphor.ttf" />
+    <EmbeddedResource Include="$(Engine)/Assets/Fonts/BarlowSemiCondensed-SemiBold.ttf" LogicalName="RynthCore.Engine.Assets.Fonts.BarlowSemiCondensed-SemiBold.ttf" />
+    <EmbeddedResource Include="$(Engine)/Assets/Fonts/BarlowSemiCondensed-Bold.ttf" LogicalName="RynthCore.Engine.Assets.Fonts.BarlowSemiCondensed-Bold.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+</Project>

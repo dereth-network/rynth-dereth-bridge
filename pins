@@ -1,0 +1,7 @@
+# The Rynth release this repository builds against, by the author's release numbers: each is the commit
+# "Snapshot for release <n>" on the main branch of github.com/tombohar/RynthCore and RynthSuite.
+# RynthSuite's is the newest of its releases at or before RynthCore's (scripts/rynth.sh pins).
+# The sources are fetched at build time (bridge/patches/apply.sh); nothing of Rynth's is kept here.
+# The release workflow builds each newer release with pins of its own and attaches them to the release.
+rynthcore = 2026.12.13.1
+rynthsuite = 2026.12.12.2

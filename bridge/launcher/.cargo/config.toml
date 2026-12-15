@@ -1,0 +1,3 @@
+# The launcher runs on a player's machine with nothing installed: the C runtime goes into it.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

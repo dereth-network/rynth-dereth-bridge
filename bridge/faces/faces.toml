@@ -1,0 +1,319 @@
+# faces/generator's manifest (faces/README.md). Paths are relative to RynthCore's
+# src/RynthCore.Engine. Pure declarations found across a cut (enums, interfaces, records, structs,
+# delegates) are copied whole; types listed in `carve` keep only the members the carried code uses;
+# everything else the carried code uses across the cut is answered by faces/facade, or stubbed.
+
+carry = ["ImGui/", "UI/"]
+also = [
+  "../Shared/RynthInstallPaths.cs",          # RynthCore src/Shared, linked into the engine
+  "../RynthCore.StatusAgent/Dat/DxtUtil.cs",  # the DXT decoder, linked into the engine
+  # The inventory's model and its filter, which read the client through hooks the facade answers from the host.
+  "Compatibility/InventoryModel.cs",
+  "Compatibility/InventoryModel.Batch.cs",
+  "Compatibility/InventoryAttributeFilter.cs",
+  "Compatibility/InventoryFilterFacts.cs",
+  "Compatibility/VendorBuyMath.cs",
+  "Compatibility/PlayerPicks.cs",
+]
+
+# The hubs: every face's sources, the panel host, the frame controller, the pop-outs and both backends.
+cut = [
+  "UI/Data/UiSources.cs",
+  "ImGui/ImGuiPanelHost.cs",
+  "ImGui/EngineFrameController.cs",
+  "ImGui/ImGuiPopOuts.cs",
+  "ImGui/DX9Backend.cs",
+  "ImGui/Win32Backend.cs",
+  # The settings face's data and the dashboard's: faces take a few of their types and members.
+  "UI/Data/RynthAiData.cs",
+  # The panel router reaches every panel and the overlay: faces toggle their own window through it.
+  "UI/PanelRouter.cs",
+  # The Avalonia dashboard: the loot editor's "external editor" goes through it, and is not here.
+  "UI/Panels/RynthAiPanel.cs",
+  # The Avalonia monsters panel: the damage faces keep its monster rules' model.
+  "UI/Panels/MonstersPanel.cs",
+  # The Avalonia items panel: the items face keeps its payload.
+  "UI/Panels/ItemsPanel.cs",
+  # Status, Log and Tracker's faces, whose Register also registers six engine panels: the tracker's face is
+  # copied from it, and FacesHost registers it.
+  "ImGui/Panels/P1Faces.cs",
+  # What the Settings schema reaches beyond the settings: the bar, chat, the monster HUD's feed, the engine's
+  # own RynthAi dashboard (its drawers file is carried), inventory and the server sections. Their rows
+  # answer "not available".
+  "ImGui/ImGuiBar.cs",
+  "ImGui/MonsterHud/HudFeed.cs",
+  "ImGui/Panels/RynthAiFace.cs",
+  "ImGui/Panels/ServerPickSettingsUi.cs",
+  # Faces of their own the Settings rows open or name, and the engine's window layout and AC window chrome.
+  "ImGui/Panels/LootWindowFace.cs",
+  "ImGui/Panels/SpellBarFace.cs",
+  "ImGui/Panels/ReportFace.cs",
+  "UI/PanelLayout.cs",
+  "UI/AcWindowChrome.cs",
+  # The Avalonia overlay: the radar asks it one setting, and it reaches every Avalonia panel.
+  "UI/AvaloniaOverlay.cs",
+  # RynthChat's Discord relay: network traffic out of the sidecar, and a Windows-only token store. Not here: its
+  # status line and pumps are answered by the facade.
+  "ImGui/Panels/ChatDiscordFace.cs",
+  "UI/Data/Discord/ChatDiscord.cs",
+  "UI/Data/Discord/ChatDiscordLogic.cs",
+  "UI/Data/Discord/ChatDiscordSettings.cs",
+  "UI/Data/Discord/ChatSpeech.cs",
+  "UI/Data/Discord/DiscordClient.cs",
+  "UI/Data/Discord/DiscordFormat.cs",
+  "UI/Data/Discord/DiscordRouteQueue.cs",
+  "UI/Data/Discord/DiscordSecrets.cs",
+  # The servers' own menus (particular community servers' commands), which reach the engine's sections.
+  "UI/ServerMenus.cs",
+  # The engine's Mini Remote face (RynthAi's Mini Remote is a surface here) and its sections.
+  "ImGui/Panels/MiniRemoteFace.cs",
+  "ImGui/Panels/MiniRemoteFace.Sections.cs",
+]
+carve = [
+  "RynthCore.Engine.UI.Data.UiSources",
+  "RynthCore.Engine.UI.Data.RynthAiCommands",
+  # The engine's dashboard: its drawers file is carried, and the patrol drawer's body (in the cut dashboard
+  # file) is carved.
+  "RynthCore.Engine.ImGuiBackend.Panels.RynthAiFace",
+]
+# Whole classes from cut files, each a root of the closure: RynthAi's settings and the source that polls
+# them. (Their JSON contexts are copied without asking: a source-generated context is only its declaration.)
+copy = [
+  # The dashboard's and patrol's sources, which RynthAiCommands refresh after a command.
+  "RynthCore.Engine.UI.Data.RynthAiSource",
+  "RynthCore.Engine.UI.Data.PatrolSource",
+  # The data those sources deserialize into.
+  "RynthCore.Engine.UI.Data.RynthAiSnapshot",
+  "RynthCore.Engine.UI.Data.RynthAiView",
+  "RynthCore.Engine.UI.Data.PatrolInfo",
+  "RynthCore.Engine.UI.Data.DungeonHazards",
+  "RynthCore.Engine.UI.Data.StickyVitals",
+  # The monster rules (name, priority, debuffs) the damage faces edit.
+  "RynthCore.Engine.UI.Panels.MonstersPanel.Rule",
+  "RynthCore.Engine.UI.Panels.MonstersPanel.Payload",
+  "RynthCore.Engine.UI.Panels.MonstersPanel.ItemRef",
+  "RynthCore.Engine.UI.Panels.MonstersPanel.CapturedInfo",
+  # The weapons, consumables and mana tapping settings the items face edits.
+  "RynthCore.Engine.UI.Panels.ItemsPanel.Payload",
+  "RynthCore.Engine.UI.Panels.ItemsPanel.WeaponEntry",
+  "RynthCore.Engine.UI.Panels.ItemsPanel.ConsumableEntry",
+  # RynthTracker's face (a copy is a root: nothing carried names it).
+  "RynthCore.Engine.ImGuiBackend.Panels.TrackerFace",
+  # RynthChat's /reply and /retell memory: pure.
+  "RynthCore.Engine.Compatibility.TellMemory",
+  # The Skills face's data: the player's progress (filled by the facade from the host) and the pure costs.
+  "RynthCore.Engine.Compatibility.PlayerProgress",
+  "RynthCore.Engine.Compatibility.TrainingCosts",
+  "RynthCore.Engine.Compatibility.XpTableData",
+  # The open vendor and its stock, as the Inventory's buy box reads them (the facade fills them from vendor.info).
+  "RynthCore.Engine.Compatibility.VendorSnapshot",
+  "RynthCore.Engine.Compatibility.VendorItemInfo",
+  "RynthCore.Engine.Compatibility.VendorRatePolicy",   # the vendor's prices, as the server makes them
+]
+
+# The faces' fonts folder can be named (RYNTH_FONTS_DIR): Segoe UI and Consolas are Windows's own, so a
+# sidecar elsewhere (or a test) points it at substitutes. Unset, it is the system's fonts folder, as upstream.
+[[rewrite]]
+file = "ImGui/ImGuiFonts.cs"
+before = "private static readonly string FontsDir = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);"
+after = "private static readonly string FontsDir = Environment.GetEnvironmentVariable(\"RYNTH_FONTS_DIR\") is { Length: > 0 } fontsDir ? fontsDir : Environment.GetFolderPath(Environment.SpecialFolder.Fonts);"
+
+# The faces' own settings files (column widths, text size, draw scale, panel faces, theme, the tracker's
+# rows, the radar's, maps' and nameplates' settings, the pinned settings, the dashboard's state) are kept
+# under a folder RYNTH_FACES_DATA_DIR can name (faces/facade/FacesData.cs), so a sidecar can
+# keep them apart from a RynthCore install's, and a test in a folder of its own. Unset, it is upstream's.
+[[rewrite]]
+file = "ImGui/RynthTheme.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
+
+[[rewrite]]
+file = "UI/PanelFaceStore.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/PanelTextScale.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/PanelColumnStore.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/PanelDrawScale.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "ImGui/MonsterHud/MonsterHudSettings.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "ImGui/Panels/DungeonMapFace.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "ImGui/Panels/WorldMapSettings.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/QuickSettings.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
+
+[[rewrite]]
+file = "UI/Panels/RadarSettingsStore.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/RynthAiDashboardState.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
+
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), \"RynthCore\", \"ChatLogs\");"
+after = "string dir = Path.Combine(global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData), \"RynthCore\", \"ChatLogs\");"
+
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), \"RynthCore\");"
+after = "string root = Path.Combine(global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData), \"RynthCore\");"
+
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), \"RynthCore\", \"rynthchat_settings.json\");"
+after = "Path.Combine(global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData), \"RynthCore\", \"rynthchat_settings.json\");"
+
+[[rewrite]]
+file = "UI/PanelStateStore.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+# RynthChat's clipboard is the host's (a copy goes to it; a paste is what the player pasted), and its mention
+# beep is the host's to ring: the user32 calls stay in the copy, unused.
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "public static unsafe bool SetClipboardText(string text)"
+after = "public static bool SetClipboardText(string text) => global::RynthCore.Faces.FacesHost.Copy(text);\n    private static unsafe bool SetClipboardTextWin32(string text)"
+
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "public static unsafe string? GetClipboardText()"
+after = "public static string? GetClipboardText() => global::RynthCore.Faces.FacesHost.Pasted;\n    private static unsafe string? GetClipboardTextWin32()"
+
+[[rewrite]]
+file = "UI/Data/ChatData.cs"
+before = "try { MessageBeep(0x40); } catch { }"
+after = "global::RynthCore.Faces.FacesHost.Beep();"
+
+# A number field taken on Enter: ImGui's InputScalar asserts against EnterReturnsTrue in the sidecar's cimgui
+# (RynthCore's own build doesn't); these calls go to faces/facade/FacesImGui.cs instead.
+[[rewrite]]
+file = "ImGui/Panels/SkillsFace.Progression.cs"
+before = "ImGuiNET.ImGui.InputInt(\"every (min)##attr_every\", ref every, 1, 10, ImGuiInputTextFlags.EnterReturnsTrue)"
+after = "global::RynthCore.Faces.FacesImGui.InputIntOnEnter(\"every (min)##attr_every\", ref every, 1, 10)"
+
+[[rewrite]]
+file = "ImGui/Panels/SkillsFace.Progression.cs"
+before = "ImGuiNET.ImGui.InputInt(\"##cfg_\" + id, ref v, 0, 0, ImGuiInputTextFlags.EnterReturnsTrue)"
+after = "global::RynthCore.Faces.FacesImGui.InputIntOnEnter(\"##cfg_\" + id, ref v, 0, 0)"
+
+[[rewrite]]
+file = "ImGui/Panels/SkillsFace.Progression.cs"
+before = "ImGuiNET.ImGui.InputDouble(\"##cfg_\" + id, ref v, 0, 0, \"%.6g\", ImGuiInputTextFlags.EnterReturnsTrue)"
+after = "global::RynthCore.Faces.FacesImGui.InputDoubleOnEnter(\"##cfg_\" + id, ref v, 0, 0, \"%.6g\")"
+
+[[rewrite]]
+file = "ImGui/Panels/SkillsFace.Progression.cs"
+before = "ImGuiNET.ImGui.InputInt(\"##prog_tgt_\" + row.Key, ref tgt, 1, 100, ImGuiInputTextFlags.EnterReturnsTrue)"
+after = "global::RynthCore.Faces.FacesImGui.InputIntOnEnter(\"##prog_tgt_\" + row.Key, ref tgt, 1, 100)"
+
+[[rewrite]]
+file = "ImGui/Panels/InventoryFace.Classic.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "UI/Data/ItemHudStore.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
+
+[[rewrite]]
+file = "ImGui/UiDropTargets.cs"
+before = "if (!GetCursorPos(out POINT p))"
+after = "POINT p = default; if (!global::RynthCore.Faces.FacesHost.TryCursor(out p.X, out p.Y))"
+
+[[rewrite]]
+file = "UI/TrackerSettings.cs"
+before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
+
+# The Settings tabs for the game client itself (window, video, hotkeys) are left out: nothing here applies
+# them (faces/facade/FacesSettings.cs).
+[[rewrite]]
+file = "UI/Data/SettingsData.cs"
+before = "public static readonly SettingsTab[] Tabs ="
+after = "public static SettingsTab[] Tabs => _shownTabs ??= global::RynthCore.Faces.FacesSettings.Shown(AllTabs);\n    private static SettingsTab[]? _shownTabs;\n    private static readonly SettingsTab[] AllTabs ="
+
+# client_portal.dat (the retail pictures) is looked for first in the folder RYNTH_FACES_AC_DIR names, then
+# beside the process and in its working folder, as upstream (the sidecar has it beside its exe).
+[[rewrite]]
+file = "UI/ScriptWindows/AcIconDecoder.cs"
+before = "var dirs = new List<string>(2);"
+after = "var dirs = new List<string>(3);\n        if (Environment.GetEnvironmentVariable(\"RYNTH_FACES_AC_DIR\") is { Length: > 0 } acDir) dirs.Add(acDir);"
+
+[faces.meta]
+seeds = ["ImGui/Panels/MetaFace*.cs", "UI/Data/Meta*.cs"]
+
+[faces.nav]
+seeds = ["ImGui/Panels/NavFace.cs", "UI/Data/NavData.cs"]
+
+[faces.loot]
+seeds = ["ImGui/Panels/LootEditorFace.cs", "ImGui/Panels/LootAddDialog.cs", "UI/Data/LootEditData.cs", "UI/Data/LootProfilePick.cs", "UI/LootAutoSave.cs", "UI/LootPatternText.cs", "UI/LootRuleNumber.cs"]
+
+[faces.damage]
+seeds = ["ImGui/Panels/DamageFace.cs", "ImGui/Panels/DamageDetailFace.cs", "UI/Data/DamageData.cs", "UI/Data/DamageRowStats.cs", "UI/Data/DefaultSpellShapes.cs"]
+
+[faces.items]
+seeds = ["ImGui/Panels/ItemsFace.cs", "ImGui/Panels/ItemToolFace.cs", "UI/Data/ItemsData.cs", "UI/Data/ItemToolData.cs"]
+
+[faces.lua]
+seeds = ["ImGui/Panels/LuaFace.cs", "UI/Data/LuaData.cs", "UI/Data/LuaLiveReload.cs"]
+
+[faces.tracker]
+seeds = ["UI/Data/PanelSources.cs", "UI/TrackerSettings.cs"]
+
+[faces.settings]
+seeds = ["ImGui/Panels/SettingsFace.cs", "ImGui/Panels/SettingsRows.cs", "UI/Data/SettingsData.cs", "ImGui/Panels/SettingsDrawerBodies.cs"]
+
+[faces.radar]
+seeds = ["ImGui/Panels/RadarFace.cs", "ImGui/Panels/RadarDrag.cs", "ImGui/Panels/RadarMarkerStyle.cs", "ImGui/Panels/RadarRangeRing.cs", "ImGui/Panels/RadarSelection.cs", "ImGui/Panels/RadarWheel.cs", "ImGui/Panels/MarkerStyleEditor.cs", "UI/Data/RadarData.cs", "UI/Data/RadarSnapshotJson.cs"]
+
+[faces.dungeonmap]
+seeds = ["ImGui/Panels/DungeonMapFace.cs", "UI/Data/DungeonMapMath.cs"]
+
+[faces.classic]
+seeds = ["ImGui/Panels/Classic/*.cs"]
+
+[faces.rynthnav]
+seeds = ["ImGui/Panels/RynthNavFace.cs", "ImGui/Panels/RynthNavArrowFace.cs", "UI/Data/RynthNavData.cs", "UI/Data/RynthNavAtlasData.cs", "UI/Data/RynthNavAtlasRecalls.cs", "UI/Data/NavmeshView.cs", "UI/Data/ArrowTarget.cs"]
+
+[faces.worldmap]
+seeds = ["ImGui/Panels/WorldMapFace.cs", "ImGui/Panels/MiniMapFace.cs", "ImGui/Panels/WorldMapView.cs", "ImGui/Panels/WorldMapMaps.cs", "ImGui/Panels/WorldMapSettings.cs", "ImGui/Panels/WorldMapTileDrawer.cs", "ImGui/Panels/MapProjection.cs", "ImGui/WorldMapTiles.cs", "ImGui/WorldMapVectors.cs", "UI/Data/CharactersData.cs", "UI/Data/CharactersModel.cs"]
+
+[faces.chat]
+seeds = ["ImGui/Panels/Chat*.cs", "UI/Data/Chat*.cs"]
+
+[faces.skills]
+seeds = ["ImGui/Panels/SkillsFace.cs", "ImGui/Panels/SkillsFace.Progression.cs", "ImGui/Panels/SkillsData.cs", "ImGui/Panels/SkillsRouting.cs", "UI/Data/ProgressionData.cs", "UI/Data/EnlRowConverters.cs"]
+
+[faces.inventory]
+seeds = ["ImGui/Panels/InventoryFace*.cs", "ImGui/Panels/InventorySelection.cs", "UI/InventoryTitleLayout.cs"]

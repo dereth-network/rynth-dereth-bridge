@@ -1,0 +1,6 @@
+# RynthCore and RynthSuite, fetched at build time, and everything built.
+/third_party/
+/out/
+bin/
+obj/
+target/
