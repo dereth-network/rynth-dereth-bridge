@@ -1,18 +1,22 @@
 # faces/generator: what the carried code uses across the cut, and what answers it
 # (hand: faces/facade; stub: generated "not available"; copy: copied whole; carve: copied member).
-RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueOverlaySelect(uint)	hand	RadarFace.cs
+RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueCast(uint, uint)	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueOverlaySelect(uint)	hand	RadarFace.cs,SenseFace.cs
 RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueSetSelectedObject(uint)	hand	InventoryFace.cs
-RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueWriteToChat(string, int)	stub	RynthSortData.cs,SettingsData.cs
+RynthCore.Engine.Compatibility.AcMainThreadQueue	AcMainThreadQueue.EnqueueWriteToChat(string, int)	hand	RynthSortData.cs,SenseData.cs,SettingsData.cs
 RynthCore.Engine.Compatibility.AcPanels	AcPanels.CanToggle	hand	InventoryFace.cs
 RynthCore.Engine.Compatibility.AcPanels	AcPanels.Enqueue(uint, AcPanels.Op)	hand	InventoryFace.cs
 RynthCore.Engine.Compatibility.AcPanels	AcPanels.Status	hand	InventoryFace.cs
 RynthCore.Engine.Compatibility.AcPanels.Op	AcPanels.Op.Open	stub	InventoryFace.cs
+RynthCore.Engine.Compatibility.AcSpellFavorites	AcSpellFavorites.Tabs	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.AcSpellFavorites	AcSpellFavorites.Want()	hand	SpellBarFace.cs
 RynthCore.Engine.Compatibility.AppraisalHooks	AppraisalHooks.GetObjectSpellIds(uint, uint[], int)	hand	InventoryFilterFacts.cs,InventoryModel.cs
 RynthCore.Engine.Compatibility.AppraisalHooks	AppraisalHooks.HasAppraisalData(uint)	hand	InventoryFilterFacts.cs,InventoryModel.cs
 RynthCore.Engine.Compatibility.AppraisalHooks	AppraisalHooks.TryGetCachedBoolProperty(uint, uint, out bool)	hand	InventoryFilterFacts.cs
 RynthCore.Engine.Compatibility.AppraisalHooks	AppraisalHooks.TryGetCachedDoubleProperty(uint, uint, out double)	hand	InventoryFilterFacts.cs
 RynthCore.Engine.Compatibility.AppraisalHooks	AppraisalHooks.TryGetCachedIntProperty(uint, uint, out int)	hand	InventoryFilterFacts.cs
 RynthCore.Engine.Compatibility.AutoIdMode	(declaration)	copy
+RynthCore.Engine.Compatibility.CastGate	CastGate.GetCastBusyState()	hand	SpellBarFace.cs
 RynthCore.Engine.Compatibility.ChatCommandOrigin	(declaration)	copy
 RynthCore.Engine.Compatibility.ChatCommandReplies	ChatCommandReplies.FailChatType	stub	SettingsData.cs
 RynthCore.Engine.Compatibility.ChatCommandReplies	ChatCommandReplies.ReplyPrefix	stub	SettingsData.cs
@@ -25,8 +29,8 @@ RynthCore.Engine.Compatibility.ClientActionGates	ClientActionGates.TryReadAttack
 RynthCore.Engine.Compatibility.ClientActionGates	ClientActionGates.TryReadPending(out uint, out uint, out double)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientActionHooks	ClientActionHooks.RequestId(uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.DropItem(uint)	hand	InventoryModel.cs
-RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.GetPlayerId()	hand	InventoryModel.Batch.cs,InventoryModel.cs,ItemDragBridge.cs,RadarFace.cs,CharactersData.cs,ChatData.cs
-RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.GetSelectedItemId()	hand	InventoryModel.cs,ItemDragBridge.cs,InventoryFace.cs,RangesSlideOut.cs
+RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.GetPlayerId()	hand	InventoryModel.Batch.cs,InventoryModel.cs,ItemDragBridge.cs,RadarFace.cs,CharactersData.cs,ChatData.cs,SenseData.cs
+RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.GetSelectedItemId()	hand	InventoryModel.cs,ItemDragBridge.cs,InventoryFace.cs,RangesSlideOut.cs,SenseFace.cs,SenseData.cs
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.GiveObjectTo(uint, uint, int)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.HasDropItem	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.HasGetPlayerId	hand	ItemDragBridge.cs
@@ -41,7 +45,7 @@ RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.TryReadSplitA
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.UseObject(uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientHelperHooks	ClientHelperHooks.WieldItem(uint, uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.CollectOwnedIdsFromSnapshot(uint, Span<uint>)	hand	InventoryModel.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.LiveObjectIds	hand	RadarFace.cs,CharactersData.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.LiveObjectIds	hand	RadarFace.cs,CharactersData.cs,SenseData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetItemType(uint, out uint)	hand	InventoryModel.Batch.cs,InventoryModel.cs,ChatData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectAttribute(uint, uint, int, out uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectDataIdProperty(uint, uint, out uint)	hand	ScriptIcons.cs
@@ -50,19 +54,19 @@ RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectI
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectName(uint, out string)	hand	InventoryModel.cs,ItemCountFace.cs,LootEditorFace.cs,ChatData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectOwnershipInfo(uint, out uint, out uint, out uint)	hand	ItemDragBridge.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectWcid(uint, out uint)	hand	RangesSlideOut.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotAttackable(uint, out bool)	hand	RangesSlideOut.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotItemType(uint, out uint)	hand	RadarFace.cs,RangesSlideOut.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotName(uint, out string)	hand	InventoryModel.cs,ItemCountFace.cs,RadarFace.cs,RangesSlideOut.cs,CharactersData.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotPosition(uint, out uint, out float, out float, out float)	hand	RadarFace.cs,CharactersData.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotPwdInfo(uint, out uint, out uint, out uint)	hand	RangesSlideOut.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotAttackable(uint, out bool)	hand	RangesSlideOut.cs,SenseData.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotItemType(uint, out uint)	hand	RadarFace.cs,RangesSlideOut.cs,SenseData.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotName(uint, out string)	hand	InventoryModel.cs,ItemCountFace.cs,RadarFace.cs,RangesSlideOut.cs,CharactersData.cs,SenseData.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotPosition(uint, out uint, out float, out float, out float)	hand	RadarFace.cs,CharactersData.cs,SenseData.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotPwdInfo(uint, out uint, out uint, out uint)	hand	RangesSlideOut.cs,SenseData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryReadItemFields(uint, out ClientObjectHooks.ItemPwdFields)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks.ItemPwdFields	(declaration)	copy
 RynthCore.Engine.Compatibility.DragDropHooks	DragDropHooks.IsInstalled	hand	ItemDragBridge.cs
 RynthCore.Engine.Compatibility.EnchantmentHooks	EnchantmentHooks.CopyPlayerStatMods(uint[], double[], uint[], uint[], float[], uint[])	hand	ClassicBuffsTab.cs
 RynthCore.Engine.Compatibility.IltDetect	IltDetect.ParsePluginStatus(string?, out bool, out bool, out bool, out bool, out string)	stub	IltData.cs
 RynthCore.Engine.Compatibility.IltInfo	IltInfo.SetPluginStatus(bool, bool, string)	stub	IltData.cs
-RynthCore.Engine.Compatibility.LoginLifecycleHooks	LoginLifecycleHooks.HasObservedLoginComplete	hand	CharactersData.cs,ScriptWindowRegistry.cs
-RynthCore.Engine.Compatibility.LogoutLifecycleHooks	LogoutLifecycleHooks.HasObservedLogout	hand	CharactersData.cs
+RynthCore.Engine.Compatibility.LoginLifecycleHooks	LoginLifecycleHooks.HasObservedLoginComplete	hand	SpellBarFace.cs,CharactersData.cs,SenseData.cs,ScriptWindowRegistry.cs
+RynthCore.Engine.Compatibility.LogoutLifecycleHooks	LogoutLifecycleHooks.HasObservedLogout	hand	CharactersData.cs,SenseData.cs
 RynthCore.Engine.Compatibility.LootWindowSettings	LootWindowSettings.Enabled	hand	InventoryFace.cs,SettingsData.cs
 RynthCore.Engine.Compatibility.LootWindowSettings	LootWindowSettings.HideRetail	hand	InventoryFace.cs,SettingsData.cs
 RynthCore.Engine.Compatibility.MainThreadGuard	MainThreadGuard.IsOnMainThread()	hand	InventoryModel.cs,PluginExportBinder.cs
@@ -92,8 +96,8 @@ RynthCore.Engine.Compatibility.MasterySnapshot	MasterySnapshot.Version	stub	Skil
 RynthCore.Engine.Compatibility.MaxRaisePlan	(declaration)	copy
 RynthCore.Engine.Compatibility.MemoryUse	MemoryUse.Mark(string)	hand	ImGuiFonts.cs
 RynthCore.Engine.Compatibility.PlayerLifecycleLog	PlayerLifecycleLog.InWorldTransition	hand	SkillsFace.cs
-RynthCore.Engine.Compatibility.PlayerPhysicsHooks	PlayerPhysicsHooks.TryGetPlayerCompassSnapshot(out float)	hand	RynthNavArrowFace.cs
-RynthCore.Engine.Compatibility.PlayerPhysicsHooks	PlayerPhysicsHooks.TryGetPlayerPoseSnapshot(out uint, out float, out float, out float, out float, out float, out bool, out float)	hand	ClassicRouteTab.cs,MetaFace.Editor.cs,CharactersData.cs,RynthNavAtlasData.cs
+RynthCore.Engine.Compatibility.PlayerPhysicsHooks	PlayerPhysicsHooks.TryGetPlayerCompassSnapshot(out float)	hand	RynthNavArrowFace.cs,SenseFace.cs
+RynthCore.Engine.Compatibility.PlayerPhysicsHooks	PlayerPhysicsHooks.TryGetPlayerPoseSnapshot(out uint, out float, out float, out float, out float, out float, out bool, out float)	hand	ClassicRouteTab.cs,MetaFace.Editor.cs,CharactersData.cs,RynthNavAtlasData.cs,SenseData.cs
 RynthCore.Engine.Compatibility.PlayerProgress	(declaration)	copy
 RynthCore.Engine.Compatibility.PlayerProgressHooks	PlayerProgressHooks.Current	hand	SkillsFace.cs
 RynthCore.Engine.Compatibility.PlayerProgressHooks	PlayerProgressHooks.ModAttribute	hand	SkillsFace.cs
@@ -110,7 +114,12 @@ RynthCore.Engine.Compatibility.PlayerTraining.TrainKind	(declaration)	copy
 RynthCore.Engine.Compatibility.PlayerVitalsHooks	PlayerVitalsHooks.TryGetSnapshot(out PlayerVitalsSnapshot)	hand	CharactersData.cs
 RynthCore.Engine.Compatibility.PlayerVitalsSnapshot	(declaration)	copy
 RynthCore.Engine.Compatibility.RaiseStatus	(declaration)	copy
-RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.HideRetailSpellbar	stub	SettingsData.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.AcOpenTab	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.AcTabRequestPending	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.EditingInAcBar	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.HideRetailSpellbar	hand	SpellBarFace.cs,SettingsData.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.RequestAcTab(int)	hand	SpellBarFace.cs
+RynthCore.Engine.Compatibility.RetailSpellbarHooks	RetailSpellbarHooks.WantAcTab()	hand	SpellBarFace.cs
 RynthCore.Engine.Compatibility.RetailToolbarHooks	RetailToolbarHooks.HideRetailToolbar	stub	InventoryFace.cs,SettingsData.cs
 RynthCore.Engine.Compatibility.RetailVitalsHooks	RetailVitalsHooks.HideRetailVitals	stub	SettingsData.cs
 RynthCore.Engine.Compatibility.RynthCoreChatCommands	RynthCoreChatCommands.PlayerLine()	hand	ChatData.cs
@@ -125,7 +134,7 @@ RynthCore.Engine.Compatibility.SessionStateRegistry	SessionStateRegistry.LastSer
 RynthCore.Engine.Compatibility.SmartBoxHooks	SmartBoxHooks.GetUseDoneSeq()	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.SmartBoxHooks	SmartBoxHooks.TryGetLastUseDone(out int, out uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.SmartBoxHooks	SmartBoxHooks.TryGetLastWeenieError(out int, out uint, out uint, out uint)	hand	InventoryModel.cs
-RynthCore.Engine.Compatibility.TeleportStateHooks	TeleportStateHooks.IsPortaling	hand	CharactersData.cs
+RynthCore.Engine.Compatibility.TeleportStateHooks	TeleportStateHooks.IsPortaling	hand	CharactersData.cs,SenseData.cs
 RynthCore.Engine.Compatibility.TellMemory	(declaration)	copy
 RynthCore.Engine.Compatibility.TellShortcut	(declaration)	copy
 RynthCore.Engine.Compatibility.TimeSyncHooks	TimeSyncHooks.GetCurrentServerTime()	hand	ClassicBuffsTab.cs,SkillsFace.cs
@@ -205,9 +214,9 @@ RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.BodyGripReserve	hand
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.BringToFront(string)	stub	ClassicOptionsTab.cs,MetaFace.RuleWindow.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.Close(string)	hand	ChatWindowFace.cs,ClassicDashboard.cs,DamageDetailFace.cs,InventoryFace.Classic.cs,InventoryFace.cs,MetaFace.RuleWindow.cs,MetaFace.cs,RadarFace.cs,RynthNavArrowFace.cs,RynthNavFace.cs,SettingsData.cs,ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.DragWindowWithLastItem()	hand	ClassicDashboard.cs,InventoryFace.Classic.cs,InventoryFace.cs,P1Faces.cs,RadarFace.cs,RynthNavArrowFace.cs
-RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.DrawingEmbedded	hand	P1Faces.cs
+RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.DrawingEmbedded	hand	P1Faces.cs,SenseFace.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.DrawingTitle	hand	ImGuiTextFocus.cs
-RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.HasFace(string)	hand	ChatView.cs,ChatWindowFace.cs,InventoryFace.cs,RynthNavFace.cs,SettingsFace.cs,SkillsRouting.cs,SettingsData.cs
+RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.HasFace(string)	hand	ChatView.cs,ChatWindowFace.cs,InventoryFace.cs,RynthNavFace.cs,SettingsFace.cs,SkillsRouting.cs,SpellBarFace.cs,SettingsData.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.HoveredTitle	hand	ItemDragBridge.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.IsOpen(string)	hand	ChatFace.cs,ChatView.cs,ChatWindowFace.cs,ClassicOptionsTab.cs,InventoryFace.cs,LootEditorFace.cs,MetaFace.RuleWindow.cs,RangesSlideOut.cs,RynthNavArrowFace.cs,RynthNavFace.cs,SkillsFace.Progression.cs,SkillsRouting.cs,SettingsData.cs,ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.IsPopped(string)	hand	ChatWindowFace.cs,ScriptWindowRegistry.cs
@@ -218,7 +227,7 @@ RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.PlacementScale()	han
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.PopOutGlyph	hand	ClassicDashboard.cs,RadarFace.cs,RynthNavArrowFace.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.PopOutTooltip	hand	ClassicDashboard.cs,RadarFace.cs,RynthNavArrowFace.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.Redock(string)	hand	ScriptWindowRegistry.cs
-RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.Register(string, PanelSpec, Func<IImGuiPanel>)	hand	ChatFace.cs,ChatFiltersFace.cs,ChatWindowFace.cs,DamageDetailFace.cs,DamageFace.cs,DungeonMapFace.cs,InventoryFace.cs,ItemCountFace.cs,ItemToolFace.cs,ItemsFace.cs,LootEditorFace.cs,LuaFace.cs,MetaFace.RuleWindow.cs,MetaFace.cs,MiniMapFace.cs,NavFace.cs,RadarFace.cs,RynthNavArrowFace.cs,RynthNavFace.cs,SettingsFace.cs,SkillsFace.cs,WorldMapFace.cs
+RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.Register(string, PanelSpec, Func<IImGuiPanel>)	hand	ChatFace.cs,ChatFiltersFace.cs,ChatWindowFace.cs,DamageDetailFace.cs,DamageFace.cs,DungeonMapFace.cs,InventoryFace.cs,ItemCountFace.cs,ItemToolFace.cs,ItemsFace.cs,LootEditorFace.cs,LuaFace.cs,MetaFace.RuleWindow.cs,MetaFace.cs,MiniMapFace.cs,NavFace.cs,RadarFace.cs,RynthNavArrowFace.cs,RynthNavFace.cs,SenseFace.cs,SettingsFace.cs,SkillsFace.cs,SpellBarFace.cs,WorldMapFace.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.RegisterDynamic(string, string, PanelSpec, Func<IImGuiPanel>)	hand	ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.RequestPos(string, Vector2)	hand	ClassicDashboard.cs,ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.RequestSize(string, Vector2)	hand	ClassicDashboard.cs,InventoryFace.Classic.cs,RynthNavArrowFace.cs,ScriptWindowRegistry.cs
@@ -228,7 +237,7 @@ RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.TogglePopOut(string)
 RynthCore.Engine.ImGuiBackend.ImGuiPanelHost	ImGuiPanelHost.Unregister(string)	hand	ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.ClientOriginOnScreen()	hand	UiDropTargets.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.FrameNumber	hand	ScriptWindowReplay.cs,ScriptWindowRegistry.cs
-RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.InPopOutFrame	hand	ImGuiTextFocus.cs,ChatFace.cs,ChatMinimalTop.cs,ClassicDashboard.cs,DashboardDrawers.cs,InventoryFace.Classic.cs,InventoryFace.cs,P1Faces.cs,RadarFace.cs,RynthNavArrowFace.cs,UiDropTargets.cs,ScriptWindowRegistry.cs
+RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.InPopOutFrame	hand	ImGuiTextFocus.cs,ChatFace.cs,ChatMinimalTop.cs,ClassicDashboard.cs,DashboardDrawers.cs,InventoryFace.Classic.cs,InventoryFace.cs,P1Faces.cs,RadarFace.cs,RynthNavArrowFace.cs,SenseFace.cs,UiDropTargets.cs,ScriptWindowRegistry.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.IsCursorOver(string)	hand	UiDropTargets.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.ReplaceFontAtlas(nint, nint)	hand	ImGuiFonts.cs
 RynthCore.Engine.ImGuiBackend.ImGuiPopOuts	ImGuiPopOuts.RequestGather(Action<string, bool>)	stub	SettingsData.cs
@@ -282,7 +291,6 @@ RynthCore.Engine.ImGuiBackend.Panels.RynthAiFace	RynthAiFace._pressedWhileOpen	c
 RynthCore.Engine.ImGuiBackend.Panels.RynthAiFace	RynthAiFace._raw	carve	RynthAiFace.Drawers.cs
 RynthCore.Engine.ImGuiBackend.Panels.RynthAiFace	RynthAiFace._view	carve	RynthAiFace.Drawers.cs
 RynthCore.Engine.ImGuiBackend.Panels.ServerPickSettingsUi	ServerPickSettingsUi.Draw(float, string?)	stub	SettingsRows.cs
-RynthCore.Engine.ImGuiBackend.Panels.SpellBarFace	SpellBarFace.Title	stub	SettingsData.cs
 RynthCore.Engine.ImGuiBackend.Panels.TrackerFace	(declaration)	copy
 RynthCore.Engine.ImGuiBackend.Win32Backend	Win32Backend.ChatCaptureActive	hand	ChatFace.cs,ChatData.cs
 RynthCore.Engine.ImGuiBackend.Win32Backend	Win32Backend.OnChatBackspace	hand	ChatData.cs
@@ -351,7 +359,7 @@ RynthCore.Engine.Plugins.UiInfoNative	(declaration)	copy
 RynthCore.Engine.Report.ProblemReport	ProblemReport.OpenPanel()	stub	SettingsFace.cs
 RynthCore.Engine.RynthLog	RynthLog.Compat(string)	hand	InventoryModel.Batch.cs,InventoryModel.cs,PlayerPicks.cs,SkillsFace.cs,SettingsData.cs
 RynthCore.Engine.RynthLog	RynthLog.Info(string)	hand	ChatRouting.cs
-RynthCore.Engine.RynthLog	RynthLog.UI(string)	hand	CodeEditor.cs,ImGuiFonts.cs,ItemDragBridge.cs,PortalSpellTable.cs,PanelSnap.cs,SkillsData.cs,RetailSprites.cs,ScriptIcons.cs,ScriptWindowReplay.cs,ThemeSchemes.cs,ChatData.cs,ItemHudStore.cs,ItemToolData.cs,ItemsData.cs,LootEditData.cs,MetaData.cs,MobLocationSource.cs,PluginExportBinder.cs,RynthAiData.cs,UiDataHub.cs,PanelDrawScale.cs,PanelFaceStore.cs,PanelStateStore.cs,ScriptWindowRegistry.cs,UiBackgroundWriter.cs
+RynthCore.Engine.RynthLog	RynthLog.UI(string)	hand	CodeEditor.cs,ImGuiFonts.cs,ItemDragBridge.cs,PortalSpellTable.cs,PanelSnap.cs,SkillsData.cs,RetailSprites.cs,ScriptIcons.cs,ScriptWindowReplay.cs,ThemeSchemes.cs,ChatData.cs,ItemHudStore.cs,ItemToolData.cs,ItemsData.cs,LootEditData.cs,MetaData.cs,MobLocationSource.cs,PluginExportBinder.cs,RynthAiData.cs,SenseData.cs,UiDataHub.cs,PanelDrawScale.cs,PanelFaceStore.cs,PanelStateStore.cs,ScriptWindowRegistry.cs,UiBackgroundWriter.cs
 RynthCore.Engine.UI.AcWindowChrome	AcWindowChrome.RequestApply()	stub	SettingsData.cs
 RynthCore.Engine.UI.AcWindowChrome	AcWindowChrome.SaveLayoutNow()	stub	SettingsData.cs
 RynthCore.Engine.UI.AvaloniaOverlay	AvaloniaOverlay.ChatCtrlGatedClickThrough	hand	ChatData.cs
@@ -406,6 +414,7 @@ RynthCore.Engine.UI.Data.UiSources	UiSources.RynthNav	carve	MiniMapFace.cs,Quick
 RynthCore.Engine.UI.Data.UiSources	UiSources.RynthNavArrowWatch	carve	RynthNavFace.cs
 RynthCore.Engine.UI.Data.UiSources	UiSources.RynthNavAtlas	carve	RynthNavFace.cs
 RynthCore.Engine.UI.Data.UiSources	UiSources.RynthSortWatch	carve	RynthSortData.cs
+RynthCore.Engine.UI.Data.UiSources	UiSources.Sense	carve	SenseFace.cs,SenseData.cs
 RynthCore.Engine.UI.Data.UiSources	UiSources.Settings	carve	ClassicOptionsTab.cs,ClassicSettings.cs,ClassicTuningTab.cs,ClassicVitalsTab.cs,NavFace.cs,QuickSettingsDrawer.cs,RadarFace.cs,RangesSlideOut.cs,RynthAiFace.Drawers.cs,SettingsFace.cs,SettingsRows.cs,RynthAiData.cs,SettingsData.cs
 RynthCore.Engine.UI.Data.UiSources	UiSources.Tracker	carve	P1Faces.cs
 RynthCore.Engine.UI.Data.VitalView	(declaration)	copy

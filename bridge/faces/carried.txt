@@ -79,6 +79,7 @@ ImGui/Panels/RynthAiFace.Drawers.cs	285	3847b8603526
 ImGui/Panels/RynthNavArrowFace.cs	439	4ef41a9a5d93
 ImGui/Panels/RynthNavFace.cs	1317	f5e32303718c
 ImGui/Panels/ScriptWindowFace.cs	117	a4777057c2f6
+ImGui/Panels/SenseFace.cs	910	9d298d8cd149
 ImGui/Panels/SettingsDrawerBodies.cs	150	fdb4e7f00ffc
 ImGui/Panels/SettingsFace.cs	484	230fdf7ca30c
 ImGui/Panels/SettingsRows.cs	710	4e2324f3318e
@@ -87,6 +88,7 @@ ImGui/Panels/SkillsData.cs	209	8e5579e04f6b
 ImGui/Panels/SkillsFace.Progression.cs	863	9cd67e47a6be	rewritten
 ImGui/Panels/SkillsFace.cs	1606	783998453dd3
 ImGui/Panels/SkillsRouting.cs	84	19d97774f922
+ImGui/Panels/SpellBarFace.cs	275	bc52ce0a7e65
 ImGui/Panels/WorldMapFace.cs	350	b8fd0d45141c
 ImGui/Panels/WorldMapMaps.cs	110	4c76a523b88a
 ImGui/Panels/WorldMapSettings.cs	143	7922d3f2c406	rewritten
@@ -162,9 +164,12 @@ UI/Data/RynthNavAtlasRecalls.cs	79	7a8b41228290
 UI/Data/RynthNavData.cs	682	2caaafd20c1c
 UI/Data/RynthSortData.cs	95	db3e2330ed9c
 UI/Data/SearchPick.cs	91	f126be0517a3
+UI/Data/SenseData.cs	691	65a2f3d27c67	rewritten
+UI/Data/SenseModel.cs	590	fddde9cc992e
 UI/Data/SettingsData.cs	2262	8570eb0a48a9	rewritten
 UI/Data/SettingsSearch.cs	171	12191d71a83c
 UI/Data/SharedFileWatch.cs	57	1e594db9f6e3
+UI/Data/SpellBarModel.cs	154	1655ee92942a
 UI/Data/UiDataHub.cs	152	17b3948e240d
 UI/Data/UiSource.cs	125	761afab90423
 UI/InventoryTitleLayout.cs	266	71a5932782c6

@@ -177,7 +177,7 @@ public static class DerethBridge
     private static List<string> FacesHostDefault() => new()
     {
         "Meta", "Nav", "LootEditor", "Damage", "Items", "ItemTool", "Lua", "Tracker", "Settings", "Radar",
-        "DungeonMap", "RynthNav", "WorldMap", "MiniMap", "Chat", "Skills", "Inventory", "ItemCount",
+        "DungeonMap", "RynthNav", "WorldMap", "MiniMap", "Chat", "Skills", "Inventory", "ItemCount", "Sense", "SpellBar",
     };
 
     /// <summary>The first run's copy of the suite folder's files, without its programs: the plugins

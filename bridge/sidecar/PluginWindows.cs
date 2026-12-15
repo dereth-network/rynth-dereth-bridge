@@ -80,6 +80,9 @@ public sealed partial class PluginWindows : IDisposable
             FacesHost.FontsChanged = () => _fontsChanged = true;
             FacesHost.Textures = new BridgeTextures(_bridge);
             FacesHost.CopyText = _bridge.Copy;
+            // RynthCore's /rc ui reaches the plugins' own windows too (RynthVision's Vision, RynthNet's Characters).
+            FacesHost.PluginWindow = (title, mode) => SetHostedOpen(title.Trim(), mode);
+            FacesHost.PluginWindows = () => HostedWindows.Select(w => (w.Title, w.Open)).ToList();
             FacesHost.NativeImGui = System.Runtime.InteropServices.NativeLibrary.TryLoad(
                 "cimgui", typeof(ImGui).Assembly, null, out IntPtr cimgui) ? cimgui : IntPtr.Zero;
             // In the bridge's context: the faces' fonts join its atlas, uploaded at the first frame.
@@ -116,6 +119,7 @@ public sealed partial class PluginWindows : IDisposable
         // RynthCore's /rc commands open and close the faces, typed or invoked by a plugin, answered in chat.
         plugins.Context.HostCommands = line =>
             FacesHost.HandleCommand(line, (text, ok) => plugins.Context.Session.Print(text, ok ? 1 : 0x1A));
+        FacesHost.Print = (text, color) => plugins.Context.Session.Print(text, color);
     }
 
     private void Call(string op, PluginValue args)

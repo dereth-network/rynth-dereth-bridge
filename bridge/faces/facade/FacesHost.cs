@@ -51,6 +51,9 @@ public static partial class FacesHost
     public static Action? FontsChanged { get; set; }
     /// <summary>The loaded cimgui module, where the native text editor is looked up.</summary>
     public static IntPtr NativeImGui { get; set; }
+    /// <summary>Prints a line in the host's chat window, in a chat colour; null: nowhere to print.</summary>
+    public static Action<string, int>? Print { get; set; }
+
     /// <summary>Client pixels per logical unit.</summary>
     public static float FontScale { get; set; } = 1f;
 
@@ -247,6 +250,10 @@ public static partial class FacesHost
         Items = null;
         Training = null;
         Contract = null;
+        Casting = null;
+        PluginWindow = null;
+        PluginWindows = null;
+        Print = null;
         Textures = null;
         Pending.Clear();
         _started = false;
@@ -384,10 +391,15 @@ public static partial class FacesHost
         bool open = true;
         // A display title shows another label; "###" keeps the window's ID the face's.
         string label = WindowName(f.Title);
+        // An edge-to-edge face (the Radar, Sense, the Spell Bar) fills its window: no padding, and its body never
+        // scrolls, as the engine draws it.
+        bool edge = f.Spec.EdgeToEdge;
+        if (edge) ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         bool shown = ImGui.Begin(label, ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings);
         if (shown)
         {
-            ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.AlwaysUseWindowPadding);
+            ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.AlwaysUseWindowPadding,
+                edge ? ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None);
             ImGuiPanelHost.DrawingTitle = f.Title;
             try { f.Instance.Draw(); }
             catch (Exception e) { Say($"[faces] {f.Title}: Draw: {e}"); }
@@ -399,6 +411,7 @@ public static partial class FacesHost
         f.Place.After(ImGui.GetWindowPos());
         f.Size = ImGui.GetWindowSize();
         ImGui.End();
+        if (edge) ImGui.PopStyleVar();
         if (!open)
         {
             Close(f.Title);

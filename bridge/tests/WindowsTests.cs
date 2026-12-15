@@ -12,7 +12,7 @@ using Xunit;
 
 namespace RynthSidecar.Tests;
 
-public sealed class WindowsTests
+public sealed partial class WindowsTests
 {
     private sealed class Host
     {
@@ -1488,12 +1488,13 @@ public sealed class WindowsTests
         Assert.True(selected, $"{rig.Clicks} clicks\n" + string.Join("\n", rig.Logged.Distinct().Take(40)));
 
         // Its Drop button drops the selected item: a drop request through the session. Where the button is
-        // depends on the look (the retail one with the dat), so the sweep covers the lower half, and a click
-        // there on another of the player's items selects that one instead.
+        // depends on the look (the retail one with the dat): the sweep tries the bottom bar first (a click on a
+        // side pack's slot on the way would move the selected item there, and the face waits for the server),
+        // then the lower half, where a click on another of the player's items selects that one instead.
         var owned = ctx.World.Inventory().Select(o => o.Id).ToHashSet();
         rect = rig.Rect("Inventory");
-        bool dropped = rig.Sweep(rect, rect[3] / 2, rect[3] - 4, 3,
-            () => rig.Requests.Requests.Any(r => r.Op == "Drop"));
+        bool Dropped() => rig.Requests.Requests.Any(r => r.Op == "Drop");
+        bool dropped = rig.Sweep(rect, rect[3] - 40, rect[3] - 4, 3, Dropped) || rig.Sweep(rect, rect[3] / 2, rect[3] - 4, 3, Dropped);
         Assert.True(dropped, $"{rig.Clicks} clicks\n" + string.Join("\n", rig.Requests.Requests.Select(r => r.Op).Distinct())
             + "\n" + string.Join("\n", rig.Logged.Distinct().Take(40)));
         Assert.Contains(rig.Requests.Requests.First(r => r.Op == "Drop").U32("item"), owned);

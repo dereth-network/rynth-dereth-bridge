@@ -12,8 +12,12 @@ RynthNav asks), `WorldMap` and `MiniMap` (the map picture is RynthNav's `NavData
 folder), `Chat` (RynthChat's window), `Skills` (skills, attributes and vitals from the host's character
 sheet; its raise and train buttons spend through the host, as the plugins' Raise and TrainSkill do) and
 `Inventory` (the player's packs from the host's world model, in the engine's modern or retail look; its use,
-wield, move, split, drop, give and identify are the host's own action requests). Upstream retired its Monsters
-face; its work is in those two.
+wield, move, split, drop, give and identify are the host's own action requests), `Sense` (the watch list: every
+object the host knows whose name is on it) and `SpellBar` (the player's eight spell bars as the host tells them; a
+click casts through the plugins' cast slot, as the client's own bar casts, and the client's own bar is never read
+or hidden). Chat's filters and Monster Detail open by their own names too. Upstream retired its Monsters face; its
+work is in those two. The Vision panel is RynthVision's own window (its manifest's), which `/rc ui` reaches by its
+title, as it does any plugin's window (RynthNet's Characters too).
 
 ## Using it
 
@@ -28,8 +32,9 @@ face; its work is in those two.
   doesn't fit, back to its place when it does). What a face's registration adds beside it (the RynthNav arrow,
   Monster Detail beside Damage) opens when asked.
 - **Open and close them:** with the faces on, RynthCore's own `/rc` commands work as in the engine, typed by
-  the player or invoked by a plugin: `/rc ui list`, `/rc ui open|close|toggle <panel>` (or `/rc panels`),
-  `/rc settings [tab]`, `/rc itemtool`, `/rc inventory`, `/rc itemcount`, `/rc skills [show|hide|toggle]`,
+  the player or invoked by a plugin: `/rc ui list`, `/rc ui open|close|toggle <panel>` (or `/rc panels`; a plugin's
+  own window by its title too), `/rc settings [tab]`, `/rc itemtool`, `/rc inventory`, `/rc itemcount`, `/rc sense`,
+  `/rc spellbar [show|hide|toggle|status]`, `/rc characters`, `/rc skills [show|hide|toggle]`,
   `/rc dashboard classic|modern|tab <tab>` (the Classic window follows the
   dashboard's look, kept across sessions). Other `/rc` verbs are the engine's: they answer that they aren't
   available here, and never reach the server as chat (`patches/0005-host-commands.patch` lets the sidecar

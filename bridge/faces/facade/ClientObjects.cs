@@ -186,5 +186,13 @@ namespace RynthCore.Engine.Compatibility
             FacesHost.PendingSelect = objectId;
             return true;
         }
+
+        /// <summary>A face's line in the chat window (Sense's alert, a setting's note), in the chat colour given.</summary>
+        public static bool EnqueueWriteToChat(string text, int color)
+        {
+            if (FacesHost.Print is not { } print || string.IsNullOrEmpty(text)) return false;
+            print(text, color);
+            return true;
+        }
     }
 }

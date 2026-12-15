@@ -1,6 +1,7 @@
 // RynthCore's own /rc commands for the faces, as the engine takes them from the chat bar (a line the player
-// types or a plugin invokes): open and close a face by its name, the dashboard's Classic look, Settings on a
-// tab. Any other /rc verb is RynthCore's engine's, which isn't here: it says so instead of going to the server.
+// types or a plugin invokes): open and close a face by its name, or a plugin's own window by its title (RynthVision's
+// Vision, RynthNet's Characters), the dashboard's Classic look, Settings on a tab. Any other /rc verb is RynthCore's
+// engine's, which isn't here: it says so instead of going to the server.
 
 using System;
 using System.Collections.Generic;
@@ -19,7 +20,17 @@ namespace RynthCore.Faces
         {
             "Meta", "Nav", "LootEditor", "Damage", "Items", "ItemTool", "Lua", "Tracker", "Settings", "Radar",
             "DungeonMap", "Classic", "RynthNav", "WorldMap", "MiniMap", "Chat", "Skills", "Inventory", "ItemCount",
+            "Sense", "SpellBar", "ChatFilters", "DamageDetail",
         };
+
+        /// <summary>
+        /// The plugins' own windows (their manifests'), by title, as the engine's /rc ui reaches them: mode 1 opens, 0
+        /// closes, 2 toggles, -1 asks; answers 1 open or 0 closed, null for no such window. Set by their host.
+        /// </summary>
+        public static Func<string, int, int?>? PluginWindow { get; set; }
+
+        /// <summary>The plugins' own windows' titles, each with whether it is open, for /rc ui list.</summary>
+        public static Func<IReadOnlyList<(string Title, bool Open)>>? PluginWindows { get; set; }
 
         private static readonly string[] ClassicTabs = { "main", "monsters", "gear", "buffs", "route", "loot", "meta", "tuning" };
 
@@ -64,6 +75,37 @@ namespace RynthCore.Faces
                 case "itemcount":
                 case "itemhud":
                     Show("ItemCount", reply, toggle: true);
+                    break;
+                case "sense":
+                    Show("Sense", reply, toggle: true);
+                    break;
+                case "spellbar":
+                    // As the engine: /rc spellbar [show|hide|toggle|status], toggle by default.
+                    switch (args.Length > 0 ? args[0].ToLowerInvariant() : "toggle")
+                    {
+                        case "show": Show("SpellBar", reply, toggle: false); break;
+                        case "hide":
+                            Close(TitleOf("SpellBar"));
+                            reply(TitleOf("SpellBar") + " closed.", true);
+                            break;
+                        case "toggle": Show("SpellBar", reply, toggle: true); break;
+                        case "status":
+                            uint[][]? bars = RynthCore.Engine.Compatibility.AcSpellFavorites.Tabs;
+                            RynthCore.Engine.Compatibility.AcSpellFavorites.Want();
+                            reply($"Spell bar window is {(IsOpen(TitleOf("SpellBar")) ? "open" : "closed")}. " + (bars == null
+                                ? "The spell bars aren't read yet; try again in a moment."
+                                : SpellBarModel.DescribeTabs(bars) + "."), true);
+                            break;
+                        default: reply("Usage: /rc spellbar [show|hide|toggle|status]", false); break;
+                    }
+                    break;
+                case "characters":
+                case "chars":
+                    // RynthNet's Characters window: a plugin window, keyed by its title, as the engine opens it.
+                    if (PluginWindow?.Invoke("Characters", 2) is int chars)
+                        reply(chars == 1 ? "Characters opened." : "Characters closed.", true);
+                    else
+                        reply("The Characters window comes with the RynthNet plugin.", false);
                     break;
                 case "skills":
                     // As the engine: /rc skills [show|hide|toggle], toggle by default.
@@ -117,10 +159,19 @@ namespace RynthCore.Faces
             string action = args.Length > 0 ? args[0].ToLowerInvariant() : "list";
             if (action == "list")
             {
-                reply("Panels: " + string.Join(", ", Known.Select(n => TitleOf(n) + (IsOpen(TitleOf(n)) ? " (open)" : ""))), true);
+                var windows = PluginWindows?.Invoke() ?? Array.Empty<(string Title, bool Open)>();
+                reply("Panels: " + string.Join(", ", Known.Select(n => TitleOf(n) + (IsOpen(TitleOf(n)) ? " (open)" : ""))
+                    .Concat(windows.Select(w => w.Title + (w.Open ? " (open)" : "")))), true);
                 return;
             }
             string? name = args.Length > 1 ? Resolve(string.Join(' ', args.Skip(1))) : null;
+            // Not a face: a plugin's own window by its title (RynthVision's Vision), as the engine's panels include them.
+            int mode = action switch { "open" => 1, "close" => 0, "toggle" => 2, _ => -2 };
+            if (name == null && args.Length > 1 && mode >= 0 && PluginWindow?.Invoke(string.Join(' ', args.Skip(1)), mode) is int state)
+            {
+                reply($"{string.Join(' ', args.Skip(1))} {(state == 1 ? "opened" : "closed")}.", true);
+                return;
+            }
             if (name == null)
             {
                 reply(args.Length > 1 ? $"No panel \"{string.Join(' ', args.Skip(1))}\" here: /rc {verb} list" : $"Usage: /rc {verb} open|close|toggle <panel>", false);

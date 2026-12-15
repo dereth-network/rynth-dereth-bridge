@@ -46,7 +46,6 @@ cut = [
   "ImGui/Panels/ServerPickSettingsUi.cs",
   # Faces of their own the Settings rows open or name, and the engine's window layout and AC window chrome.
   "ImGui/Panels/LootWindowFace.cs",
-  "ImGui/Panels/SpellBarFace.cs",
   "ImGui/Panels/ReportFace.cs",
   "UI/PanelLayout.cs",
   "UI/AcWindowChrome.cs",
@@ -317,3 +316,19 @@ seeds = ["ImGui/Panels/SkillsFace.cs", "ImGui/Panels/SkillsFace.Progression.cs",
 
 [faces.inventory]
 seeds = ["ImGui/Panels/InventoryFace*.cs", "ImGui/Panels/InventorySelection.cs", "UI/InventoryTitleLayout.cs"]
+# Sense's watch list (sense.txt) is the faces' own; its import reads the player's Virindi Sense list where Virindi
+# Sense keeps it (Documents), and never writes there.
+[[rewrite]]
+file = "UI/Data/SenseData.cs"
+before = "Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), \"RynthCore\", \"sense.txt\");"
+after = "Path.Combine(global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData), \"RynthCore\", \"sense.txt\");"
+
+[[rewrite]]
+file = "UI/Data/SenseData.cs"
+before = "SenseImport.DefaultPath(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));"
+after = "SenseImport.DefaultPath(global::RynthCore.Faces.FacesData.ReadOnlyDocuments());"
+
+[faces.sense]
+seeds = ["ImGui/Panels/SenseFace.cs", "UI/Data/SenseData.cs", "UI/Data/SenseModel.cs"]
+[faces.spellbar]
+seeds = ["ImGui/Panels/SpellBarFace.cs", "UI/Data/SpellBarModel.cs"]

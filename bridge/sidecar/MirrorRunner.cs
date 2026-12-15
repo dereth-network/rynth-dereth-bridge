@@ -114,6 +114,9 @@ public static class MirrorRunner
         double digestMs = 0;
         RemotePluginConnection? connection = null;
         if (windows?.FacesOn == true) RynthCore.Faces.FacesHost.Contract = contract;
+        // The Spell Bar face's spell bars and casts: the host's spell bars, and the plugins' cast slot.
+        var casting = new SpellCasting(link.CallThen, rig.Context, () => clock.ElapsedMilliseconds);
+        if (windows?.FacesOn == true) RynthCore.Faces.FacesHost.Casting = casting;
         if (windows != null)
         {
             windows.Carried = () => HostContract.Drag(link.Facts);
@@ -129,6 +132,7 @@ public static class MirrorRunner
             stall.Stage($"frame {frame.N}: vendors and contract");
             vendors.OnFrame();
             contract.OnFrame();
+            casting.OnFrame();
             stall.Stage($"frame {frame.N}: keys");
             keys.OnFrame(fed.State == RynthCore.Headless.Session.SessionState.InWorld);
             if (digests != null)
