@@ -13,12 +13,15 @@
 //      v101 kept, so it reports 101 for a 2026.12.13.1 install; a newer API is refused, by name;
 //    - a settings folder of its own, never the install's or the player's Rynth folders:
 //      RYNTHSUITE_DIR (<data>\RynthSuite), RYNTHCORE_DIR (<data>\RynthCore), RYNTHNAV_NAVDATA
-//      (<data>\NavData), the plugins' AppData (<data>\profile) and the faces' (<data>\faces), set
-//      before anything else in the process asks for them;
+//      (<data>\RynthCore\NavData), the plugins' AppData (<data>\profile) and the faces' (<data>\faces),
+//      set before anything else in the process asks for them;
 //    - RynthNav's map: RynthNav writes _player.txt, atlas.txt, recalls.txt and custom-portals.txt in
-//      its map folder, so it never gets the install's. <data>\NavData holds hard links to the
-//      install's map files (nothing is written into the install) and copies of those four, made
-//      again when the install's navdata.id changes; on another drive it has no map;
+//      its map folder, so it never gets the install's. <data>\RynthCore\NavData holds hard links to
+//      the install's map files (nothing is written into the install) and copies of those four, made
+//      again when the install's navdata.id changes, and <data>\RynthCore\MapPacks links to the
+//      install's map packs; on another drive it has no map. Both sit where RynthCore's own code
+//      looks, under its folder: the World Map's picture and vectors, the mini map and the place
+//      names read them there, not from RynthNav's folder;
 //    - the dats: RynthAi reads client_portal.dat and client_cell_1.dat beside its program, so they
 //      are hard-linked (else copied) beside the sidecar from "dats", else the Dereth launcher's
 //      library, else the usual AC folders.
@@ -67,7 +70,9 @@ public static class DerethBridge
         // The player's own folders, before the plugins' are moved: where their RynthCore and Dereth keep things.
         string realAppData = Environment.GetEnvironmentVariable("APPDATA") ?? "";
         string realLocal = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
-        string suiteData = Dir(data, "RynthSuite"), coreData = Dir(data, "RynthCore"), navData = Dir(data, "NavData");
+        string suiteData = Dir(data, "RynthSuite"), coreData = Dir(data, "RynthCore"), navData = Dir(coreData, "NavData");
+        string packs = Dir(coreData, "MapPacks");
+        MoveOldNavData(Path.Combine(data, "NavData"), navData);
         string profile = Dir(data, "profile"), faces = Dir(data, "faces"), logs = Dir(data, "logs"), status = Dir(data, "status");
         Environment.SetEnvironmentVariable("RYNTHSUITE_DIR", suiteData);
         Environment.SetEnvironmentVariable("RYNTHCORE_DIR", coreData);
@@ -152,7 +157,14 @@ public static class DerethBridge
         };
         // RynthNav's map can take a while the first time: once connected, before the plugins load.
         if (!settings.NavData.Equals("off", StringComparison.OrdinalIgnoreCase))
-            cfg.AfterConnect = () => LinkNavData(NavSource(core, realAppData), navData, Say);
+        {
+            string source = NavSource(core, realAppData);
+            cfg.AfterConnect = () =>
+            {
+                LinkNavData(source, navData, Say);
+                LinkPacks(Path.Combine(Path.GetDirectoryName(source) ?? source, "MapPacks"), packs, Say);
+            };
+        }
         File.Delete(cfg.StopFile);
         string? applied = PluginProfile.Apply(cfg);
         Say(applied != null ? $"the plugins' user folders: {applied}" : "the plugins' user folders could NOT be moved");
@@ -385,6 +397,35 @@ public static class DerethBridge
         }
         catch { }
         return Path.Combine(core, "NavData");
+    }
+
+    /// <summary>An earlier bridge kept RynthNav's map in <data>\NavData: the player's own places in it
+    /// move to the map folder now used, and the rest is left for the player to delete.</summary>
+    private static void MoveOldNavData(string old, string target)
+    {
+        if (!Directory.Exists(old)) return;
+        foreach (string name in PlayerNavFiles)
+        {
+            string from = Path.Combine(old, name), to = Path.Combine(target, name);
+            if (File.Exists(from) && !File.Exists(to)) File.Move(from, to);
+        }
+    }
+
+    /// <summary>The install's map packs (the World Map's larger pictures), linked into <paramref
+    /// name="target"/>; each is linked again when its size changes.</summary>
+    private static void LinkPacks(string source, string target, Action<string> say)
+    {
+        if (!Directory.Exists(source)) return;
+        int linked = 0, failed = 0;
+        foreach (string from in Directory.EnumerateFiles(source))
+        {
+            string to = Path.Combine(target, Path.GetFileName(from));
+            if (File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length) continue;
+            if (Link(from, to, copyIfNot: false) == "linked") linked++;
+            else failed++;
+        }
+        if (linked + failed > 0)
+            say($"RynthCore's map packs from {source}: {linked} linked, {failed} not (another drive?)");
     }
 
     private static void LinkNavData(string source, string target, Action<string> say)
