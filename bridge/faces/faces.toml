@@ -171,10 +171,12 @@ file = "UI/Panels/RadarSettingsStore.cs"
 before = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
 after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.LocalApplicationData)"
 
+# The dashboard's state (its look, Classic or Modern, on line 14) is shared with RynthAi, which reads it to step its
+# own dashboard aside for the Classic look: it goes where the plugins' own AppData is (FacesData.Shared).
 [[rewrite]]
 file = "UI/RynthAiDashboardState.cs"
 before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
-after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
+after = "global::RynthCore.Faces.FacesData.Shared(Environment.SpecialFolder.ApplicationData)"
 
 [[rewrite]]
 file = "UI/Data/ChatData.cs"

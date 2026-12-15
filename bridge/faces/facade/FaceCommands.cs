@@ -32,7 +32,8 @@ namespace RynthCore.Faces
         /// <summary>The plugins' own windows' titles, each with whether it is open, for /rc ui list.</summary>
         public static Func<IReadOnlyList<(string Title, bool Open)>>? PluginWindows { get; set; }
 
-        private static readonly string[] ClassicTabs = { "main", "monsters", "gear", "buffs", "route", "loot", "meta", "tuning" };
+        /// <summary>The Classic look's tabs, as the engine's /rc dashboard tab takes them.</summary>
+        private static string[] ClassicTabs => RynthAiDashboardState.ClassicTabKeys;
 
         /// <summary>
         /// A chat line that is one of RynthCore's /rc commands: taken (true) and answered through
@@ -207,6 +208,8 @@ namespace RynthCore.Faces
                 case "tab" when args.Length > 1 && Array.IndexOf(ClassicTabs, args[1].ToLowerInvariant()) is int i and >= 0:
                     EnsureRegistered("Classic");
                     RynthAiDashboardState.SetClassicTab(i);
+                    // The last tabs are the Advanced Options' (Loot, Advanced), which it shows, as the engine does.
+                    if (i >= ClassicTabs.Length - RynthAiDashboardState.ClassicAdvancedTabs) RynthAiDashboardState.SetClassicAdvanced(true);
                     RynthAiDashboardState.SetClassic(true);
                     reply($"RynthAi dashboard: Classic look, {ClassicTabs[i]} tab.", true);
                     break;

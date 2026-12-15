@@ -93,7 +93,9 @@ title, as it does any plugin's window (RynthNet's Characters too).
   `RYNTH_FACES_DATA_DIR`. The sidecar sets it to its config's `facesData` folder (by default `faces-data`
   beside the config), so a player's RynthCore settings are never touched; a value already in the environment
   wins. Unset (the faces outside the sidecar), they are where RynthCore keeps them (`%LOCALAPPDATA%\RynthCore`
-  and `%APPDATA%\RynthCore`). The tests set it to a temporary folder.
+  and `%APPDATA%\RynthCore`). The tests set it to a temporary folder. One file is shared with the plugins instead:
+  the dashboard's state, whose look (Classic or Modern) RynthAi reads to step its own dashboard aside, goes in the
+  AppData the plugins see (`RYNTH_PLUGIN_PROFILE_DIR`'s, which the bridge sets).
 - **RynthCore's own cimgui:** the bridge uses the player's install's `RynthCore.cimgui.dll`, and `RYNTH_CIMGUI`
   can name one. With it, a
   failed ImGui assert is logged (`[imgui] assert failed: ...`) and drawing goes on, as in the engine, and the

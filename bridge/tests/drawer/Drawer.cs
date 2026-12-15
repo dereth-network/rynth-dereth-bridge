@@ -4,7 +4,8 @@
 // Its manifest (RynthPluginGetSectionsJson) asks for two windows: "Drawer Panel" (window:panel) and
 // the frameless "Drawer Bar" (window:bar), as tall as it draws, a grip that drags it by the last
 // item. Remote commands (RynthPluginApplyRemoteCommand, "<title>|<n>") call the table's panel
-// entries and log their answers: open (SetPanelOpen), textsize, scale and popout.
+// entries and log their answers: open (SetPanelOpen), textsize, scale and popout; "manifest" with n 0
+// drops "Drawer Panel" from the manifest (as RynthAi drops its dashboard for the Classic look), 1 asks again.
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -28,6 +29,13 @@ public static unsafe class Exports
           {"id":"elsewhere","title":"Drawer Elsewhere","surface":"window:elsewhere","server":"another"}],
          "sections":[],"contributions":[]}
         """);
+    private static readonly IntPtr WithoutPanel = Marshal.StringToCoTaskMemUTF8("""
+        {"version":1,"windows":[
+          {"id":"bar","title":"Drawer Bar","surface":"window:bar","icon":"","width":150,"height":26,
+           "minWidth":80,"minHeight":20,"bar":true,"edgeToEdge":true,"chrome":"none","fitHeight":true,"scale":"draw"}],
+         "sections":[],"contributions":[]}
+        """);
+    private static IntPtr _sections = Sections;
     private static int _presses;
     private static readonly IntPtr Name = Marshal.StringToHGlobalAnsi("Drawer");
 
@@ -68,7 +76,7 @@ public static unsafe class Exports
     }
 
     [UnmanagedCallersOnly(EntryPoint = "RynthPluginGetSectionsJson", CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static IntPtr GetSectionsJson() => Sections;
+    private static IntPtr GetSectionsJson() => _sections;
 
     [UnmanagedCallersOnly(EntryPoint = "RynthPluginApplyRemoteCommand", CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void ApplyRemoteCommand(IntPtr action, IntPtr value)
@@ -77,6 +85,12 @@ public static unsafe class Exports
         string[] p = v.Split('|');
         byte[] key = System.Text.Encoding.UTF8.GetBytes(p[0] + "\0");
         int n = int.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture);
+        if (a == "manifest")
+        {
+            _sections = n == 0 ? WithoutPanel : Sections;
+            Log($"drawer: manifest {(n == 0 ? "without" : "with")} the panel");
+            return;
+        }
         IntPtr fn = a switch
         {
             "open" => _api.SetPanelOpenFn,

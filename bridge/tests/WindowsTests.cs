@@ -189,6 +189,55 @@ public sealed partial class WindowsTests
         Assert.Equal(new[] { "popout Drawer Bar -1 = -1" }, Remote("popout", "Drawer Bar|-1"));
     }
 
+    /// <summary>
+    /// A configured surface its plugin's manifest asked for and then dropped (RynthAi's dashboard while the Classic
+    /// look is on) isn't drawn at all, not even bare; asked for again, it is its window again.
+    /// </summary>
+    [Fact]
+    public void A_surface_the_plugins_manifest_drops_is_not_drawn()
+    {
+        Environment.SetEnvironmentVariable("RYNTH_FACES_DATA_DIR", FacesRig.DataDir.Value);
+        var fx = new Fixture().FeedAll();
+        var logged = new List<string>();
+        var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = logged.Add };
+        var host = new Host();
+        using var windows = new PluginWindows(host.Send, new[] { PluginWindows.Parse("Drawer window:panel 100 100") });
+        using var plugins = new PluginHost(ctx);
+        windows.Fill(plugins);
+        Assert.True(plugins.Load(Drawer()));
+        windows.Attach(plugins);
+        windows.Handle("ui.immediate.screen", PluginValue.Map(
+            ("width", PluginValue.From(800.0)), ("height", PluginValue.From(600.0)), ("scale", PluginValue.From(1.0))));
+        // A manifest is read every 2 s of frames.
+        void Seconds(double s)
+        {
+            for (int i = 0; i < (int)(s * 30) + 1; i++) windows.Frame(1.0 / 30);
+        }
+        void Manifest(int with)
+        {
+            using (ctx.Enter())
+            {
+                IntPtr command = plugins.FindExport("Drawer", "RynthPluginApplyRemoteCommand");
+                IntPtr a = Marshal.StringToHGlobalAnsi("manifest"), v = Marshal.StringToHGlobalAnsi($"x|{with}");
+                unsafe { ((delegate* unmanaged[Cdecl]<IntPtr, IntPtr, void>)command)(a, v); }
+                Marshal.FreeHGlobal(a);
+                Marshal.FreeHGlobal(v);
+            }
+        }
+        bool Panel() => host.Windows().Any(w => w["id"].AsInt64() == FrameEncoder.WindowId("Drawer Panel###Drawer/window:panel##window"));
+        bool Bare() => host.Windows().Any(w => w["id"].AsInt64() == FrameEncoder.WindowId("Drawer window:panel##surface"));
+        Seconds(0.2);
+        Assert.True(Panel());
+        Manifest(0);
+        Seconds(2.5);
+        Assert.False(Panel());
+        Assert.False(Bare());
+        Manifest(1);
+        Seconds(2.5);
+        Assert.True(Panel());
+        Assert.False(Bare());
+    }
+
     [Fact]
     public void A_window_is_written_plugin_surface_and_a_place()
     {
@@ -1012,6 +1061,42 @@ public sealed partial class WindowsTests
         rig.Frames(2);
         Assert.False(RynthCore.Faces.FacesHost.IsOpen("Classic"));
         Assert.DoesNotContain(rig.Host.Windows(), w => w["id"].AsInt64() == FrameEncoder.WindowId("Classic##face"));
+    }
+
+    /// <summary>
+    /// The dashboard's look reaches RynthAi where RynthAi reads it (line 14 of RynthCore's dashboard state, in the
+    /// AppData the plugins see), so its own dashboard steps aside for the Classic look and comes back for the Modern
+    /// one, as in the engine, and its tab follows the engine's names for the Classic look's tabs.
+    /// </summary>
+    [Fact]
+    public void The_dashboards_look_reaches_rynthai_where_it_reads_it()
+    {
+        string profile = Directory.CreateTempSubdirectory("plugin-profile-").FullName;
+        string? was = Environment.GetEnvironmentVariable(PluginProfile.EnvironmentVariable);
+        Environment.SetEnvironmentVariable(PluginProfile.EnvironmentVariable, profile);
+        try
+        {
+            string state = Path.Combine(profile, "AppData", "Roaming", "RynthCore", "rynthai_avalonia.cache");
+            // As RynthAi's DashboardPrefs.ClassicLook reads it.
+            string? Look()
+            {
+                try { return File.ReadAllLines(state) is { Length: > 13 } lines ? lines[13].Trim() : null; }
+                catch (IOException) { return null; }
+            }
+            using var rig = new FacesRig("Nav");
+            rig.PluginChat("/rc dashboard classic");
+            rig.Frames(2);
+            Assert.True(SpinWait.SpinUntil(() => Look() == "classic", TimeSpan.FromSeconds(10)), $"the look RynthAi reads: {Look()}");
+            // A tab by the engine's own names for the Classic look's tabs (line 15 keeps it by name).
+            rig.PluginChat("/rc dashboard tab monsters");
+            rig.Frames(2);
+            Assert.True(SpinWait.SpinUntil(() => File.ReadAllLines(state) is { Length: > 14 } l && l[14].Trim() == "monsters", TimeSpan.FromSeconds(10)));
+            Assert.Contains("RynthAi dashboard: Classic look, monsters tab.", rig.Printed);
+            rig.PluginChat("/rc dashboard modern");
+            rig.Frames(2);
+            Assert.True(SpinWait.SpinUntil(() => Look() == "modern", TimeSpan.FromSeconds(10)), $"the look RynthAi reads: {Look()}");
+        }
+        finally { Environment.SetEnvironmentVariable(PluginProfile.EnvironmentVariable, was); }
     }
 
     /// <summary>

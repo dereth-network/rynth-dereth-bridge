@@ -83,6 +83,7 @@ public sealed partial class PluginWindows
                     continue;
                 }
                 Surface? configured = _surfaces.FirstOrDefault(s => Same(s, d));
+                if (configured != null) _manifested.Add(configured);
                 _hosted[d.Title] = new Hosted { Decl = d, Open = configured != null, At = configured?.At };
             }
         }
@@ -91,10 +92,17 @@ public sealed partial class PluginWindows
     private static bool Same(Surface s, WindowDecl d) =>
         string.Equals(s.Plugin, d.Plugin, StringComparison.OrdinalIgnoreCase) && s.Name == d.Surface;
 
-    /// <summary>Whether a configured surface is drawn as a manifest's window instead.</summary>
+    // The configured surfaces a manifest has asked for: the plugin's own say whether they show from then on.
+    private readonly HashSet<Surface> _manifested = new();
+
+    /// <summary>
+    /// Whether a configured surface is drawn as a manifest's window instead, or isn't drawn at all: one a manifest
+    /// asked for and has since dropped is one the plugin doesn't want shown (RynthAi's dashboard while the Classic
+    /// look is on), not one to draw bare.
+    /// </summary>
     private bool IsHostedSurface(Surface s)
     {
-        lock (_hostedSync) return _hosted.Values.Any(h => Same(s, h.Decl));
+        lock (_hostedSync) return _manifested.Contains(s) || _hosted.Values.Any(h => Same(s, h.Decl));
     }
 
     /// <summary>With the faces on: a text size change re-bakes the fonts (before the frame), as the engine does.</summary>
