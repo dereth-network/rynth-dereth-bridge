@@ -79,8 +79,8 @@ public class CommerceTests
             ("max_stack", PluginValue.From(maxStack)), ("value", PluginValue.From(value)), ("burden", PluginValue.From(5L)),
             ("pack_slot", PluginValue.From(packSlot)));
 
-    private static PluginValue Shop(PluginValue? currency, long money) => PluginValue.Map(
-        ("id", PluginValue.From((long)Vendor)), ("name", PluginValue.From("Tester the Baker")),
+    private static PluginValue Shop(PluginValue? currency, long money, uint id = Vendor) => PluginValue.Map(
+        ("id", PluginValue.From((long)id)), ("name", PluginValue.From("Tester the Baker")),
         ("buy_rate", PluginValue.From(0.5)), ("sell_rate", PluginValue.From(1.5)), ("currency", currency ?? PluginValue.Null),
         ("money", PluginValue.From(money)),
         ("buys", PluginValue.Map(("types", PluginValue.From(0x20L)), ("min_value", PluginValue.From(10L)), ("max_value", PluginValue.Null),
@@ -116,6 +116,45 @@ public class CommerceTests
 
         rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
         Assert.Equal("no vendor", rig.Remote("vendor")[1]);
+    }
+
+    /// <summary>
+    /// RynthAi hears the vendor open as the engine tells it (its OnVendorOpen, which AutoVendor and /ub vendor wait
+    /// for): once its list is read, and again each time the list is sent again; a vendor that closes, or another
+    /// opened in its place, is its OnVendorClose (after the other's open, in the engine's order of delivery).
+    /// </summary>
+    [Fact]
+    public void Rynthai_hears_the_vendor_open_and_close_as_the_engine_tells_it()
+    {
+        var rig = new Rig();
+        rig.Desk.TellPlugins(rig.Context.Events);
+        var bridge = new HostBridge(rig.Context, rig.Plugins);
+        List<string> Heard()
+        {
+            int before = rig.Logged.Count;
+            bridge.Tick();
+            return rig.Logged.Skip(before).Where(l => l.StartsWith("[Plugin] fakeai: vendor ", StringComparison.Ordinal))
+                .Select(l => l["[Plugin] fakeai: ".Length..]).ToList();
+        }
+        Heard();   // the login reaches the plugin
+
+        // The host says a vendor opened; its list is read, and RynthAi hears it.
+        rig.VendorAnswer = Shop(null, 1234);
+        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
+        Assert.Equal(new[] { "vendor open 0x80001000" }, Heard());
+        Assert.Empty(Heard());
+        // The list sent again after a trade: heard again, as the engine's hook calls it on each.
+        rig.Desk.OnEvent(new HostEvent("commerce.vendor_changed", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
+        Assert.Equal(new[] { "vendor open 0x80001000" }, Heard());
+        // Another vendor in its place: the other opens and the first closes, delivered in the engine's order.
+        rig.VendorAnswer = Shop(null, 1234, 0x80002000);
+        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Map(("id", PluginValue.From(0x80002000L)))));
+        Assert.Equal(new[] { "vendor open 0x80002000", "vendor close 0x80001000" }, Heard());
+        rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Map(("id", PluginValue.From(0x80002000L)))));
+        Assert.Equal(new[] { "vendor close 0x80002000" }, Heard());
+        // A close with none open says nothing.
+        rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Null));
+        Assert.Empty(Heard());
     }
 
     /// <summary>

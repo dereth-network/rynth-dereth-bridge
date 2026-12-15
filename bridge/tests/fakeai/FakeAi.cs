@@ -276,6 +276,14 @@ public static unsafe class Exports
         Log(FormattableString.Invariant($"fakeai: server message 0x{opcode:X4} event 0x{msg.EventType:X4}{text}"));
     }
 
+    /// <summary>A vendor's window opened (and each list sent again), as RynthAi's AutoVendor hears it: logged.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "RynthPluginOnVendorOpen", CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void OnVendorOpen(uint vendorId) => Log(FormattableString.Invariant($"fakeai: vendor open 0x{vendorId:X8}"));
+
+    /// <summary>The vendor's window closed: logged.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "RynthPluginOnVendorClose", CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void OnVendorClose(uint vendorId) => Log(FormattableString.Invariant($"fakeai: vendor close 0x{vendorId:X8}"));
+
     /// <summary>A chat window line, as RynthAi hears it: its type and text, logged.</summary>
     [UnmanagedCallersOnly(EntryPoint = "RynthPluginOnChatWindowText", CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void OnChatWindowText(IntPtr text, int chatType, int* eat) =>

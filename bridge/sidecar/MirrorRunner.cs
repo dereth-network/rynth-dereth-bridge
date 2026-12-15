@@ -85,6 +85,7 @@ public static class MirrorRunner
             ? new PluginWindows((op, a) => link.Host?.Call(op, a), cfg.Windows.Select(PluginWindows.Parse), cfg.Faces, cfg.OpenFaces)
             : null;
         using var rig = new HostRig(cfg, fed, geo, spells, () => clock.ElapsedMilliseconds, windows, ac, keys.Fill);
+        vendors.TellPlugins(rig.Context.Events);
         link.Log = rig.Note;
         keys.Log = rig.Note;
         trainer.Log = rig.Note;

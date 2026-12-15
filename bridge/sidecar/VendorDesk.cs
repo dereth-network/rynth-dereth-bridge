@@ -5,6 +5,11 @@
 //  commerce.vendor_opened and vendor_changed, dropped on vendor_closed), and a buy or a sale as
 //  act.request's vendor.buy and vendor.sell. One buy or sale waits for its answer at a time.
 //
+//  It tells the plugins as the engine does (its vendor hook): each read that names a vendor is the
+//  plugins' OnVendorOpen (the first open and every list sent again), a vendor that goes, or another
+//  that takes its place, their OnVendorClose (Opened, Closed: the runner queues them as the host's
+//  plugin events). Without them RynthAi's AutoVendor and /ub vendor never see the vendor open.
+//
 //  A request's status follows the engine's: Sent while the host has it; Done once the host says,
 //  Accepted when the action completed, TimedOut when it timed out, AnsweredNoRefresh for any other
 //  failure (the server refused it); Refused when it was never asked (no vendor, an item not on its
@@ -14,6 +19,7 @@
 // ============================================================================
 
 using RemotePlugin.Sdk;
+using RynthCore.Headless.Host;
 using RynthCore.Headless.Session;
 using RynthCore.PluginSdk;
 using VendorInfo = RemotePlugin.Sdk.Results.VendorInfo;
@@ -52,6 +58,19 @@ public sealed class VendorDesk : IVendorDesk
 
     public VendorView? Open { get; private set; }
     public bool InFlight { get; private set; }
+
+    /// <summary>A vendor's list was read: the plugins' OnVendorOpen, on its first open and each time it is sent again.</summary>
+    public event Action<uint>? Opened;
+
+    /// <summary>The open vendor went, or another took its place: the plugins' OnVendorClose.</summary>
+    public event Action<uint>? Closed;
+
+    /// <summary>The plugins hear the vendor open and close as the host's plugin events, as the engine tells them.</summary>
+    public void TellPlugins(HostEvents events)
+    {
+        Opened += id => events.Enqueue(new PluginEvent.VendorOpen(id));
+        Closed += id => events.Enqueue(new PluginEvent.VendorClose(id));
+    }
     public VendorStatusView? Status { get; private set; }
 
     /// <summary>Each frame of the link, after its events: once connected, the vendor's events are subscribed.</summary>
@@ -73,8 +92,8 @@ public sealed class VendorDesk : IVendorDesk
                 Ask();
                 break;
             case "commerce.vendor_closed":
-                Open = null;
-                Answer = null;
+                _asking++;   // a read on its way is of the vendor that closed
+                Gone();
                 break;
         }
     }
@@ -85,11 +104,27 @@ public sealed class VendorDesk : IVendorDesk
         _call("vendor.info", PluginValue.EmptyMap, res =>
         {
             if (asking != _asking) return;   // a later read is on its way
-            Answer = res.IsOk ? res.Value : null;
-            Open = Answer is { } v ? Read(v, _generation + 1) : null;
-            if (Open == null) Answer = null;
-            else _generation++;
+            VendorView? read = res.IsOk && res.Value is { } v ? Read(v, _generation + 1) : null;
+            if (read == null)
+            {
+                Gone();
+                return;
+            }
+            if (Open != null && Open.Id != read.Id) Closed?.Invoke(Open.Id);
+            Answer = res.Value;
+            Open = read;
+            _generation++;
+            Opened?.Invoke(read.Id);
         });
+    }
+
+    /// <summary>No vendor is open (any more): the one that was is closed.</summary>
+    private void Gone()
+    {
+        uint was = Open?.Id ?? 0;
+        Open = null;
+        Answer = null;
+        if (was != 0) Closed?.Invoke(was);
     }
 
     /// <summary>vendor.info's answer as the open vendor, read as its declared record; null for none or a wrong shape.</summary>
