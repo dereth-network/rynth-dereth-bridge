@@ -11,8 +11,12 @@
 //      Runtime\PluginShared;
 //    - the release: the API its PluginShared SDK declares. This host's table is v100's layout, which
 //      v101 kept, so it reports 101 for a 2026.12.13.1 install; a newer API is refused, by name;
-//    - a settings folder of its own, never the install's or the player's Rynth folders:
-//      RYNTHSUITE_DIR (<data>\RynthSuite), RYNTHCORE_DIR (<data>\RynthCore), RYNTHNAV_NAVDATA
+//    - the plugins' data shared with the player's Rynth: RYNTHSUITE_DIR is the install's RynthSuite,
+//      so RynthAi's profiles, metas, navs and loot, the Lua scripts and the other plugins' folders are
+//      the ones the player's Rynth uses (Rynth already runs one copy per game client against them).
+//      The first run copies that folder's files, but not its programs, to <data>\backup;
+//    - the engine's own settings apart from the player's Rynth, since Dereth draws its windows itself:
+//      RYNTHCORE_DIR (<data>\RynthCore), RYNTHNAV_NAVDATA
 //      (<data>\RynthCore\NavData), the plugins' AppData (<data>\profile) and the faces' (<data>\faces),
 //      set before anything else in the process asks for them;
 //    - RynthNav's map: RynthNav writes _player.txt, atlas.txt, recalls.txt and custom-portals.txt in
@@ -70,11 +74,10 @@ public static class DerethBridge
         // The player's own folders, before the plugins' are moved: where their RynthCore and Dereth keep things.
         string realAppData = Environment.GetEnvironmentVariable("APPDATA") ?? "";
         string realLocal = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "";
-        string suiteData = Dir(data, "RynthSuite"), coreData = Dir(data, "RynthCore"), navData = Dir(coreData, "NavData");
+        string coreData = Dir(data, "RynthCore"), navData = Dir(coreData, "NavData");
         string packs = Dir(coreData, "MapPacks");
         MoveOldNavData(Path.Combine(data, "NavData"), navData);
         string profile = Dir(data, "profile"), faces = Dir(data, "faces"), logs = Dir(data, "logs"), status = Dir(data, "status");
-        Environment.SetEnvironmentVariable("RYNTHSUITE_DIR", suiteData);
         Environment.SetEnvironmentVariable("RYNTHCORE_DIR", coreData);
         Environment.SetEnvironmentVariable("RYNTHNAV_NAVDATA", navData);
         Environment.SetEnvironmentVariable("RYNTH_FACES_DATA_DIR", faces);
@@ -110,15 +113,11 @@ public static class DerethBridge
         Environment.SetEnvironmentVariable("RYNTH_HEADLESS_API", v.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Say($"the install's plugin API is {v}; the host reports {v}");
 
-        // Imported settings profiles name the player's originals by full path: pointed at this folder's copies.
-        try
-        {
-            ProfilePaths.Result pointed = ProfilePaths.PointAtCopies(suiteData, new string?[] { suite, RegistryValue("SuiteDir"), @"C:\Games\RynthSuite" });
-            if (pointed.Pointed > 0 || pointed.NoCopy.Count > 0)
-                Say($"settings profiles: {pointed.Pointed} path(s) in {pointed.Profiles} profile(s) pointed at the imported copies"
-                    + (pointed.NoCopy.Count > 0 ? $"; still naming the Rynth install, with no copy here (import them): {string.Join(", ", pointed.NoCopy)}" : ""));
-        }
-        catch (Exception e) { Say($"settings profiles: {e.GetType().Name}: {e.Message}"); }
+        // The plugins' data is the player's own: set before anything in the process asks for it.
+        Environment.SetEnvironmentVariable("RYNTHSUITE_DIR", suite);
+        BackUpSuite(suite, Path.Combine(data, "backup"), Say);
+        if (Directory.Exists(Path.Combine(data, "RynthSuite")))
+            Say($"{Path.Combine(data, "RynthSuite")} is no longer used: the plugins use {suite}, as your Rynth does");
 
         List<string> plugins = PickPlugins(settings, suite, realAppData, Say);
         string? dats = FindDats(settings, realAppData, realLocal, Say);
@@ -134,7 +133,7 @@ public static class DerethBridge
         {
             Account = "dereth",
             AcFolder = dats ?? "",
-            SuiteDir = suiteData,
+            SuiteDir = suite,
             StatusDir = status,
             LogFile = Path.Combine(logs, "sidecar.log"),
             Plugins = plugins,
@@ -180,6 +179,34 @@ public static class DerethBridge
         "Meta", "Nav", "LootEditor", "Damage", "Items", "ItemTool", "Lua", "Tracker", "Settings", "Radar",
         "DungeonMap", "RynthNav", "WorldMap", "MiniMap", "Chat", "Skills", "Inventory", "ItemCount",
     };
+
+    /// <summary>The first run's copy of the suite folder's files, without its programs: the plugins
+    /// write to the player's own files from now on. Never made again once there.</summary>
+    private static void BackUpSuite(string suite, string backups, Action<string> say)
+    {
+        string done = Path.Combine(backups, "RynthSuite.done");
+        if (File.Exists(done)) return;
+        string target = Path.Combine(backups, "RynthSuite-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+        int files = 0;
+        long bytes = 0;
+        try
+        {
+            foreach (string from in Directory.EnumerateFiles(suite, "*", SearchOption.AllDirectories))
+            {
+                string ext = Path.GetExtension(from);
+                if (ext.Equals(".dll", StringComparison.OrdinalIgnoreCase) || ext.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+                    || ext.Equals(".pdb", StringComparison.OrdinalIgnoreCase)) continue;
+                string to = Path.Combine(target, Path.GetRelativePath(suite, from));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Copy(from, to);
+                files++;
+                bytes += new FileInfo(from).Length;
+            }
+            File.WriteAllText(done, target);
+            say($"your Rynth's plugin data backed up to {target}: {files} files, {bytes / 1024} KiB");
+        }
+        catch (Exception e) { say($"backing up your Rynth's plugin data stopped after {files} files ({e.GetType().Name}: {e.Message}); it is tried again at the next start"); }
+    }
 
     private static string Dir(string root, string name)
     {

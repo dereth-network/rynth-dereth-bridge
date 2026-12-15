@@ -9,7 +9,7 @@ repository is Dereth Network's, and problems with it belong here, not with Rynth
 It's a stopgap until RynthLink, Rynth's own host for other clients, takes over: a Dereth plugin,
 `rynth.dereth-bridge`, that runs a program beside the client. The program hosts RynthCore's plugin host
 with its world fed by Dereth, loads your installed Rynth plugins from where Rynth's installer put them,
-and draws their windows in Dereth's. It never writes into your Rynth folders.
+and draws their windows in Dereth's.
 
 ## For players
 
@@ -21,9 +21,9 @@ and draws their windows in Dereth's. It never writes into your Rynth folders.
   [releases](https://github.com/dereth-network/rynth-dereth-bridge/releases) and add it to the client's
   plugins.
 - **Turn it on:** `/plugin enable rynth.dereth-bridge`, at the character screen or in the world.
-- **Your profiles:** the launcher offers to import your RynthAi settings profiles, metas, navs, loot and
-  buff profiles from `C:\Games\RynthSuite`. They are copied into the plugin's data folder; your own
-  files are never changed.
+- **Your settings:** the plugins use your Rynth's own profiles, metas, navs, loot and scripts, where your
+  Rynth keeps them, so a change in Dereth is there in the retail client too. The first start backs that
+  folder's files up into the plugin's data folder.
 - **Which release:** each release here is built for one Rynth release and says which. When Rynth
   updates, a new release here follows by itself, usually within a few hours. Until it does, a Rynth
   whose plugins need a newer host than the bridge's stays off, and its log says so.
