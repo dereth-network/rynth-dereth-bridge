@@ -80,6 +80,9 @@
 #                                deleting, so an update can rename or replace it even while it loads
 #   0028-account-name.patch      the host context's account name (GetAccountName) can be set after it is made: the
 #                                sidecar learns the player's account from the client once it knows it
+#   0029-charged-spell-pages.patch  the player's description reads each spell book page as the client does: one float,
+#                                or the older page of three a world with spell charges writes (the Launch worlds), which
+#                                left the description unread and the plugins never logged in
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$here/.." && pwd)"

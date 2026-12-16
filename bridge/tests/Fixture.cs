@@ -7,12 +7,17 @@ namespace RynthSidecar.Tests;
 
 internal sealed class Fixture
 {
-    public readonly List<RecordedFrame> Frames = SyntheticLogin.Frames();
+    public readonly List<RecordedFrame> Frames;
     public long Now;
     public readonly RequestLog Requests = new();
     public readonly FedSession Fed;
 
-    public Fixture() => Fed = new FedSession(() => Now, Requests);
+    /// <param name="chargedSpells">The description's spell book pages carry each spell's charge (SyntheticLogin.Frames).</param>
+    public Fixture(bool chargedSpells = false)
+    {
+        Frames = SyntheticLogin.Frames(chargedSpells);
+        Fed = new FedSession(() => Now, Requests);
+    }
 
     /// <summary>Feeds every frame as a mirror host would: its received messages, the ones sent, its facts.</summary>
     public Fixture FeedAll(Action<RecordedFrame>? after = null)

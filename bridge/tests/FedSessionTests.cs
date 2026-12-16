@@ -92,6 +92,38 @@ public class FedSessionTests
         }
     }
 
+    /// <summary>
+    /// A world with spell charges (the Launch worlds: Empyrean's, and ac1999's through the relay) writes each spell
+    /// book page in the older form, the spell's charge, a dword and the likelihood (12 bytes) where ACE writes one
+    /// float (4). The description is read as the client reads it, page by page: the player is described, with its
+    /// spells and everything after them, and the plugins log in. Read as ACE's form, the description was dropped, the
+    /// plugins never heard the login, and none of Rynth's windows ever drew.
+    /// </summary>
+    [Fact]
+    public void A_description_whose_spell_pages_carry_charges_is_read_and_the_plugins_log_in()
+    {
+        var fx = new Fixture(chargedSpells: true).FeedAll();
+        PlayerState p = fx.World.Player;
+        Assert.True(p.DescriptionReceived);
+        Assert.Equal(SyntheticLogin.Spells.Order(), p.SpellBook.Order());
+        Assert.Equal(SyntheticLogin.Buffs.Append(SyntheticLogin.Cast).Select(b => (b.Spell, b.StatKey, b.Amount)),
+            p.ActiveEnchantments.Select(e => (e.SpellId, e.StatModKey, e.StatModValue)));
+        Assert.Equal(SyntheticLogin.MainPack.Select(t => t.Id), p.MainPackOrder);
+        var (wielded, _) = Assert.Single(p.EquippedItems);
+        Assert.Equal(SyntheticLogin.Wand.Id, wielded);
+        // The same world model as the login whose pages are ACE's.
+        Assert.Equal(WorldDump.Digest(new Fixture().FeedAll().World), WorldDump.Digest(fx.World));
+
+        // The stand-in RynthAi over it hears the login (RynthAi's windows wait for it).
+        var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        using var plugins = new PluginHost(ctx);
+        string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
+        Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
+        new HostBridge(ctx, plugins).Tick();
+        Assert.True(Assert.Single(plugins.Plugins).LoginDelivered);
+    }
+
     [Fact]
     public void Game_events_handed_over_without_their_envelope_give_the_same_world_model()
     {

@@ -190,6 +190,9 @@ internal static class SyntheticLogin
     /// <summary>The spells the character knows.</summary>
     public static readonly uint[] Spells = { 2, 18, 157, 557, 1349, 1421, 1445 };
 
+    /// <summary>Each spell's charge, in a description whose pages carry one.</summary>
+    public const float SpellCharge = 0.75f;
+
     // EnchantmentTypeFlags
     private const uint AttributeStat = 0x1, SkillStat = 0x10, SingleStat = 0x1000, Additive = 0x8000, Beneficial = 0x2000000;
 
@@ -213,7 +216,9 @@ internal static class SyntheticLogin
 
     // ── the frames ──────────────────────────────────────────────────────────
 
-    public static List<RecordedFrame> Frames()
+    /// <param name="chargedSpells">The description's spell book pages in the older form, each with its charge, as a world
+    /// with spell charges writes them (the Launch worlds'); else in the form ACE writes.</param>
+    public static List<RecordedFrame> Frames(bool chargedSpells = false)
     {
         var b = new Builder();
 
@@ -229,7 +234,7 @@ internal static class SyntheticLogin
         f.Sent.Add(LoginMessages.EnterWorld(Player, Account));
 
         f = b.Next(inWorld: true);
-        f.Received.Add(b.Event(PlayerDescription.EventType, Description));
+        f.Received.Add(b.Event(PlayerDescription.EventType, w => Description(w, chargedSpells)));
         f.Received.Add(b.Event(TitleTableEvent, w =>
         {
             w.U32(1).U32(DisplayTitle).U32((uint)Titles.Length);   // the table's version, the title on display, the titles
@@ -308,7 +313,7 @@ internal static class SyntheticLogin
             .ToArray();
 
     /// <summary>The player's description (game event 0x0013), its fields in the order the server writes them.</summary>
-    private static void Description(WireWriter w)
+    private static void Description(WireWriter w, bool chargedSpells)
     {
         const uint ints = 0x01, strings = 0x10, int64s = 0x80;   // the property tables sent
         const uint weenieType = 11;                              // the player's weenie type (the world model doesn't read it)
@@ -334,7 +339,13 @@ internal static class SyntheticLogin
         foreach (var s in Skills)
             w.U32(s.Id).U16(s.Ranks).U16(1).U32(s.Training).U32(s.Xp).U32(0).U32(0).F64(0);   // adjust 1, innate, resistance, last used
         Table(w, Spells.Length);
-        foreach (uint s in Spells) w.U32(s).F32(2);
+        // Each spell's page: one float, the casting likelihood plus 2 (ACE's); or, below 2, the page's charge, a dword
+        // the client skips and the likelihood (12 bytes), the form a world with spell charges writes.
+        foreach (uint s in Spells)
+        {
+            if (chargedSpells) w.U32(s).F32(SpellCharge).U32(0).F32(0);
+            else w.U32(s).F32(2);
+        }
         const uint additive = 0x2;   // the enchantment registry: one list, the additive buffs
         w.U32(additive).U32((uint)Buffs.Length);
         foreach (Buff e in Buffs) Enchantment(w, e);

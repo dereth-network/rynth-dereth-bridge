@@ -1,0 +1,39 @@
+diff --git a/src/RynthCore.Headless/Messages/PlayerDescription.cs b/src/RynthCore.Headless/Messages/PlayerDescription.cs
+index 5ea95ee..758c6cd 100644
+--- a/src/RynthCore.Headless/Messages/PlayerDescription.cs
++++ b/src/RynthCore.Headless/Messages/PlayerDescription.cs
+@@ -4,8 +4,9 @@
+ //
+ //  Order: property flags, weenie type, the property tables (int, int64, bool, double,
+ //  string, data id, instance id, position), vector flags + "has health", attributes
+-//  (6 primary x 12 bytes, 3 vitals x 16), skills (32-byte entries), spells, the
+-//  enchantment registry, character options (options1, shortcuts, 8 spell bars,
++//  (6 primary x 12 bytes, 3 vitals x 16), skills (32-byte entries), spells (each
++//  page one float, or the older three), the enchantment registry, character
++//  options (options1, shortcuts, 8 spell bars,
+ //  desired components, spellbook filters, options2, gameplay options), then the main
+ //  pack list and the equipped list.
+ //
+@@ -140,7 +141,7 @@ public static class PlayerDescription
+                 return true;
+             })) return false;
+ 
+-        if ((vf & VSpell) != 0 && !Table(ref r, 8, (ref NetReader x, uint k) => { if (!x.Skip(4)) return false; pd.Spells.Add(k); return true; })) return false;
++        if ((vf & VSpell) != 0 && !Table(ref r, 8, (ref NetReader x, uint k) => { if (!SpellBookPage(ref x)) return false; pd.Spells.Add(k); return true; })) return false;
+ 
+         if ((vf & VEnchantment) != 0 && !ReadRegistry(ref r, pd.Enchantments)) return false;
+ 
+@@ -211,6 +212,13 @@ public static class PlayerDescription
+         return true;
+     }
+ 
++    /// <summary>
++    /// One spell book page, as the client reads it: a float, which at 2 or more is the whole page (ACE writes the
++    /// likelihood plus 2); below 2 it is the older page, that float (the spell's charge), a dword and the likelihood,
++    /// 12 bytes. A world with spell charges writes the older page.
++    /// </summary>
++    internal static bool SpellBookPage(ref NetReader x) => x.F32(out float first) && (first >= 2f || x.Skip(8));
++
+     private delegate bool EntryReader(ref NetReader r, uint key);
+ 
+     /// <summary>A packed hash table: u16 count, u16 buckets, then entries (u32 key + the rest).</summary>
