@@ -21,7 +21,7 @@ public sealed class HostRig : IDisposable
 {
     private readonly SidecarConfig _cfg;
     private readonly IWorldSource _source;
-    private readonly StreamWriter? _log;
+    private readonly TextWriter? _log;
     private readonly Func<long> _now;
     private readonly StatusExporter? _status;
     private long _inWorldAt = -1, _nextCommand, _nextEnd;
@@ -45,7 +45,7 @@ public sealed class HostRig : IDisposable
         if (cfg.LogFile.Length > 0)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(cfg.LogFile))!);
-            _log = new StreamWriter(cfg.LogFile, append: true, Encoding.UTF8) { AutoFlush = true };
+            _log = SharedLog.Open(cfg.LogFile);
         }
         if (cfg.SuiteDir.Length > 0)
         {
@@ -108,7 +108,7 @@ public sealed class HostRig : IDisposable
         Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {s}");
     }
 
-    public void Note(string s) => _log?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {s}");
+    public void Note(string s) => _log?.WriteLine(SharedLog.Line(s));
 
     /// <summary>
     /// The player's account, once the source knows it (the character list, or the host's session.info): what the

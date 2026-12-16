@@ -83,10 +83,13 @@ public static class DerethBridge
         Environment.SetEnvironmentVariable("RYNTH_FACES_DATA_DIR", faces);
         Environment.SetEnvironmentVariable(PluginProfile.EnvironmentVariable, profile);
 
-        var log = new StreamWriter(Path.Combine(logs, "bridge.log"), append: true) { AutoFlush = true };
+        // A second client's bridge shares this folder: the logs are appended to by both, and what
+        // is each run's own (its stop file, summary and trace) is named by its process id.
+        var log = SharedLog.Open(Path.Combine(logs, "bridge.log"));
+        int pid = Environment.ProcessId;
         void Say(string s)
         {
-            string line = $"{DateTime.Now:HH:mm:ss.fff} {s}";
+            string line = SharedLog.Line(s);
             log.WriteLine(line);
             Console.Error.WriteLine("rynth: " + s);
         }
@@ -148,12 +151,12 @@ public static class DerethBridge
             OpenFaces = settings.OpenFaces,
             FacesData = faces,
             PluginProfile = profile,
-            StopFile = Path.Combine(data, "stop"),
-            Summary = Path.Combine(logs, "summary.txt"),
+            StopFile = Path.Combine(data, $"stop-{pid}"),
+            Summary = Path.Combine(logs, $"summary-{pid}.txt"),
             ConnectFirst = true,
             Snapshot = true,
             ConfigDir = data,
-            Trace = settings.Trace ? Path.Combine(logs, "trace.tsv") : "",
+            Trace = settings.Trace ? Path.Combine(logs, $"trace-{pid}.tsv") : "",
         };
         // RynthNav's map can take a while the first time: once connected, before the plugins load.
         if (!settings.NavData.Equals("off", StringComparison.OrdinalIgnoreCase))
