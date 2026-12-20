@@ -336,6 +336,13 @@ public static partial class FacesHost
     /// <summary>The plugins were unloaded: the faces' sources let go of their exports.</summary>
     public static void Unloaded() => RynthCore.Engine.Plugins.PluginManager.RaiseUnloaded();
 
+    /// <summary>
+    /// The dashboard's look is Classic: the faces' Classic window draws RynthAi's dashboard, and RynthAi's own window
+    /// steps aside for it. RynthAi steps aside by itself only inside the game client; outside it the host hides its
+    /// window, as rynth-host stands its own copy of the face in.
+    /// </summary>
+    public static bool ClassicLook => _started && RynthAiDashboardState.Classic;
+
     /// <summary>Each open face in a window of its own. Inside the ImGui frame.</summary>
     public static void Draw()
     {

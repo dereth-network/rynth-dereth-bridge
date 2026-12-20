@@ -119,9 +119,19 @@ public sealed partial class PluginWindows
     private void DrawHosted()
     {
         List<Hosted> open;
-        lock (_hostedSync) open = _hosted.Values.Where(h => h.Open).ToList();
+        lock (_hostedSync) open = _hosted.Values.Where(h => h.Open && !StepsAside(h.Decl.Plugin, h.Decl.Surface)).ToList();
         foreach (Hosted h in open) DrawHosted(h);
     }
+
+    /// <summary>RynthAi and its dashboard window's surface.</summary>
+    public const string DashboardPlugin = "RynthAi", DashboardSurface = "window:dashboard";
+
+    /// <summary>
+    /// RynthAi's dashboard window while the faces draw the Classic look in its place: not drawn. (RynthAi drops it from
+    /// its own window list only inside the game client.)
+    /// </summary>
+    private bool StepsAside(string plugin, string surface) =>
+        _faces && FacesHost.ClassicLook && surface == DashboardSurface && plugin.Equals(DashboardPlugin, StringComparison.OrdinalIgnoreCase);
 
     private void DrawHosted(Hosted h)
     {

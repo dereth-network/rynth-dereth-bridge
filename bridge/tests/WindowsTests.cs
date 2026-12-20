@@ -1060,6 +1060,28 @@ public sealed partial class WindowsTests
     }
 
     /// <summary>
+    /// RynthAi's dashboard window isn't drawn while the faces draw the Classic look in its place, and is again for the
+    /// Modern look: RynthAi steps aside by itself only inside the game client, so the sidecar hides it, as rynth-host
+    /// stands its own copy of the face in.
+    /// </summary>
+    [Fact]
+    public void Rynthais_dashboard_window_steps_aside_for_the_classic_look()
+    {
+        using var rig = new FacesRig("fakeai.dll", new[] { "Settings" }, new[] { PluginWindows.Parse("RynthAi window:dashboard 450 20") });
+        bool Dashboard() => rig.Host.Windows().Any(w => w["id"].AsInt64() == FrameEncoder.WindowId("RynthAi window:dashboard##surface"));
+        rig.PluginChat("/rc dashboard modern");
+        rig.Frames(3);
+        Assert.True(Dashboard());
+        rig.PluginChat("/rc dashboard classic");
+        rig.Frames(3);
+        Assert.False(Dashboard());
+        Assert.Contains(rig.Host.Windows(), w => w["id"].AsInt64() == FrameEncoder.WindowId("Classic##face"));
+        rig.PluginChat("/rc dashboard modern");
+        rig.Frames(3);
+        Assert.True(Dashboard());
+    }
+
+    /// <summary>
     /// The dashboard's look reaches RynthAi where RynthAi reads it (line 14 of RynthCore's dashboard state, in the
     /// AppData the plugins see), so its own dashboard steps aside for the Classic look and comes back for the Modern
     /// one, as in the engine, and its tab follows the engine's names for the Classic look's tabs.

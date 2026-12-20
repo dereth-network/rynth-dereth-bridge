@@ -225,7 +225,7 @@ public sealed partial class PluginWindows : IDisposable
         finally { FacesHost.PluginDrawing = null; }
         foreach (Surface s in _surfaces)
         {
-            if (_givenUp.Contains(s) || IsHostedSurface(s)) continue;
+            if (_givenUp.Contains(s) || IsHostedSurface(s) || StepsAside(s.Plugin, s.Name)) continue;
             Vector2 size = _sizes.TryGetValue(s, out Vector2 known) ? known : FirstSize;
             // At its configured place, kept on the screen.
             if (!_places.TryGetValue(s, out WindowPlace? place))
