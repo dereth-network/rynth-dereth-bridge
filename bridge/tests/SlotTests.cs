@@ -1,7 +1,7 @@
-// Every slot of the plugin table the headless host fills, called through the table itself (the function
-// pointers a plugin calls), on a host whose world source is a FedSession: each action slot reaches the
-// source as its request, and nothing reaches the game any other way (the fed source has no way to send
-// anything but requests).
+// Every slot of the plugin table the sidecar's plugins get (RynthCore's, with the sidecar's own over it), called
+// through the table itself (the function pointers a plugin calls), on a host whose session is a FedSession: each
+// action slot reaches the session as its request, and nothing reaches the game any other way (the fed session has
+// no way to send anything but requests).
 
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -40,7 +40,7 @@ public unsafe class SlotTests
         ["SelectItemFn"] = "Select",
         ["SetSelectedObjectIdFn"] = "Select",
         ["WriteToChatFn"] = "Print",
-        ["InvokeChatParserFn"] = "SendChatLine",
+        ["InvokeChatParserFn"] = "Tell",
         ["DoMovementFn"] = "SetDriveMotion",
         ["StopMovementFn"] = "SetDriveMotion",
         ["SetMotionFn"] = "SetDriveMotion",
@@ -52,7 +52,6 @@ public unsafe class SlotTests
         ["DoJumpFn"] = "Jump",
         ["LaunchJumpWithMotionFn"] = "Jump",
         ["RequestIdFn"] = "Identify",
-        ["RemoveClientObjectFn"] = "Forget",
         // Armed now, answered when the server's question comes (below).
         ["ArmConfirmationFn"] = "ConfirmationResponse",
         // The client's own attack: by combat mode, so nothing in peace (the request is MeleeAttack or MissileAttack).
@@ -65,7 +64,7 @@ public unsafe class SlotTests
         ["TradeCloseFn"] = "TradeClose",
     };
 
-    /// <summary>Slots asked of the world source's vendor desk, not as requests (CommerceTests calls them).</summary>
+    /// <summary>Slots that send only to an open vendor (CommerceTests reads what they send).</summary>
     private static readonly HashSet<string> Desk = new() { "VendorBuyFn", "VendorSellFn" };
 
     /// <summary>Slots that change only the host's own state, or nothing: no request.</summary>
@@ -84,8 +83,10 @@ public unsafe class SlotTests
         "AcPanelFn", "WebPanelOpenFn", "WebPanelNavigateFn", "WebPanelCloseFn", "WebPanelGetStateFn",
         // The world's light, asked of the source's light, not as a request (UnreachedSlotTests).
         "SetAmbientLightFloorFn",
-        // Spending experience goes through the source's trainer, not as a request (TrainingTests).
+        // Spending experience goes through the sidecar's trainer, priced from the dats (TrainingTests).
         "RaiseFn", "TrainSkillFn",
+        // A ghost dropped from the host's own world model.
+        "RemoveClientObjectFn",
         // The camera, asked of the source's camera, not as a request (UnreachedSlotTests).
         "CameraActionFn",
     };
@@ -94,6 +95,49 @@ public unsafe class SlotTests
         slot.StartsWith("Get", StringComparison.Ordinal) || slot.StartsWith("Is", StringComparison.Ordinal)
         || slot.StartsWith("Has", StringComparison.Ordinal) || slot.StartsWith("Read", StringComparison.Ordinal)
         || slot is "ObjectIsAttackableFn" or "WorldToScreenFn";
+
+    /// <summary>The table the sidecar's plugins get, over <paramref name="ctx"/>.</summary>
+    private static RynthCoreApiNative* Table(Fixture fx, HostContext ctx) => Table(fx, ctx, out _);
+
+    private static RynthCoreApiNative* Table(Fixture fx, HostContext ctx, out HostSlots slots)
+    {
+        fx.Fed.Host = ctx;
+        var table = new BridgeTable();
+        slots = new HostSlots(fx.Fed, ctx, table);
+        return table.Api;
+    }
+
+    /// <summary>
+    /// The API the bridge says it serves (DerethBridge.HighestApi, which a release's build checks against Rynth's) is
+    /// the one RynthCore's host reports in the table the plugins get: a newer RynthCore is noticed here first.
+    /// </summary>
+    [Fact]
+    public void The_bridge_serves_the_api_rynthcores_host_reports()
+    {
+        var fx = new Fixture().FeedAll();
+        RynthCoreApiNative* api = Table(fx, new HostContext(fx.Fed, "rynthbot", null, null));
+        Assert.Equal(DerethBridge.HighestApi, HostApi.ApiVersion);
+        Assert.Equal(DerethBridge.HighestApi, api->Version);
+    }
+
+    /// <summary>
+    /// A chat line no plugin took that RynthCore's host can't send itself (a channel, a reply) goes to the client's
+    /// chat; one it sends itself is its game action; the engine's /rc is never sent.
+    /// </summary>
+    [Fact]
+    public void A_chat_line_the_host_cant_send_goes_to_the_clients_chat()
+    {
+        var fx = new Fixture().FeedAll();
+        var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        using HostContext.Scope scope = ctx.Enter();
+        var invoke = (delegate* unmanaged[Cdecl]<IntPtr, int>)Filled(Table(fx, ctx))["InvokeChatParserFn"];
+        fx.Requests.Requests.Clear();
+        Assert.Equal(1, WithUtf16("/f on my way", p => invoke(p)));
+        Assert.Equal(1, WithUtf16("hello there", p => invoke(p)));
+        Assert.Equal(0, WithUtf16("/rc nothing", p => invoke(p)));
+        Assert.Equal(new[] { "SendChatLine /f on my way", "Say hello there" },
+            fx.Requests.Requests.Select(r => $"{r.Op} {r.Str(r.Op == "Say" ? "text" : "line")}"));
+    }
 
     private static Dictionary<string, IntPtr> Filled(RynthCoreApiNative* api)
     {
@@ -108,10 +152,12 @@ public unsafe class SlotTests
     [Fact]
     public void Every_filled_slot_is_an_action_a_read_or_the_hosts_own()
     {
-        RynthCoreApiNative* api = HostApi.Build();
+        var fx = new Fixture().FeedAll();
+        var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        RynthCoreApiNative* api = Table(fx, ctx);
         var filled = Filled(api);
         Assert.Equal(HostApi.ApiVersion, api->Version);
-        Assert.Equal(159, filled.Count);
+        Assert.Equal(156, filled.Count);
         var unclassified = filled.Keys.Where(k => !Actions.ContainsKey(k) && !Local.Contains(k) && !Desk.Contains(k) && !IsRead(k)).ToList();
         Assert.Empty(unclassified);
         Assert.DoesNotContain(Actions.Keys, k => !filled.ContainsKey(k));
@@ -125,7 +171,7 @@ public unsafe class SlotTests
         // objects have no "heard from the server" time yet, so a ghost may be dropped at once.
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
         using HostContext.Scope scope = ctx.Enter();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Table(fx, ctx, out HostSlots bridge);
         var slots = Filled(api);
 
         uint me = fx.Me;
@@ -153,8 +199,8 @@ public unsafe class SlotTests
                 Assert.Equal(before, fx.Requests.Requests.Count);   // arming asks for nothing
                 fx.Fed.Received(ConfirmationRequest(me, 3, 0x1234, "You have a 38 percent chance of success. Continue?"));
             }
-            // A cast waits in the host's cast slot for the next tick (patch 0022).
-            if (slot == "CastSpellFn") ctx.TickAreas();
+            // A cast waits in the sidecar's cast slot for the next tick.
+            if (slot == "CastSpellFn") bridge.DrainCast();
             made[slot] = fx.Requests.Requests.Skip(before).Select(r => r.Op).ToList();
             if (expected.Length == 0) continue;
             Assert.True(expected.Split('|').Any(made[slot].Contains), $"{slot} made [{string.Join(", ", made[slot])}], not {expected} (rc {rc})");
@@ -192,7 +238,7 @@ public unsafe class SlotTests
             }
             case "SalvagePanelExecuteFn":
                 HostContext.Current!.SalvagePanelOpen(ust);
-                HostContext.Current!.SalvagePanelAdd(item);
+                HostContext.Current!.SalvagePanelAddItem(item);
                 return ((delegate* unmanaged[Cdecl]<int>)fn)();
             case "SplitStackInternalFn": return ((delegate* unmanaged[Cdecl]<uint, uint, int, int, int>)fn)(item, me, 0, 1);
             case "MergeStackInternalFn": return ((delegate* unmanaged[Cdecl]<uint, uint, int>)fn)(item, other);

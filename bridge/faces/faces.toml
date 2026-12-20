@@ -87,17 +87,6 @@ copy = [
   "RynthCore.Engine.UI.Data.PatrolInfo",
   "RynthCore.Engine.UI.Data.DungeonHazards",
   "RynthCore.Engine.UI.Data.StickyVitals",
-  # The monster rules (name, priority, debuffs) the damage faces edit.
-  "RynthCore.Engine.UI.Panels.MonstersPanel.Rule",
-  "RynthCore.Engine.UI.Panels.MonstersPanel.Payload",
-  "RynthCore.Engine.UI.Panels.MonstersPanel.ItemRef",
-  "RynthCore.Engine.UI.Panels.MonstersPanel.CapturedInfo",
-  # The weapons, consumables and mana tapping settings the items face edits.
-  "RynthCore.Engine.UI.Panels.ItemsPanel.Payload",
-  "RynthCore.Engine.UI.Panels.ItemsPanel.WeaponEntry",
-  "RynthCore.Engine.UI.Panels.ItemsPanel.ConsumableEntry",
-  # RynthTracker's face (a copy is a root: nothing carried names it).
-  "RynthCore.Engine.ImGuiBackend.Panels.TrackerFace",
   # RynthChat's /reply and /retell memory: pure.
   "RynthCore.Engine.Compatibility.TellMemory",
   # The Skills face's data: the player's progress (filled by the facade from the host) and the pure costs.
@@ -257,13 +246,6 @@ file = "UI/TrackerSettings.cs"
 before = "Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)"
 after = "global::RynthCore.Faces.FacesData.Folder(Environment.SpecialFolder.ApplicationData)"
 
-# The Settings tabs for the game client itself (window, video, hotkeys) are left out: nothing here applies
-# them (faces/facade/FacesSettings.cs).
-[[rewrite]]
-file = "UI/Data/SettingsData.cs"
-before = "public static readonly SettingsTab[] Tabs ="
-after = "public static SettingsTab[] Tabs => _shownTabs ??= global::RynthCore.Faces.FacesSettings.Shown(AllTabs);\n    private static SettingsTab[]? _shownTabs;\n    private static readonly SettingsTab[] AllTabs ="
-
 # client_portal.dat (the retail pictures) is looked for first in the folder RYNTH_FACES_AC_DIR names, then
 # beside the process and in its working folder, as upstream (the sidecar has it beside its exe).
 [[rewrite]]
@@ -290,7 +272,7 @@ seeds = ["ImGui/Panels/ItemsFace.cs", "ImGui/Panels/ItemToolFace.cs", "UI/Data/I
 seeds = ["ImGui/Panels/LuaFace.cs", "UI/Data/LuaData.cs", "UI/Data/LuaLiveReload.cs"]
 
 [faces.tracker]
-seeds = ["UI/Data/PanelSources.cs", "UI/TrackerSettings.cs"]
+seeds = ["ImGui/Panels/TrackerFace.cs", "UI/Data/PanelSources.cs", "UI/TrackerSettings.cs"]
 
 [faces.settings]
 seeds = ["ImGui/Panels/SettingsFace.cs", "ImGui/Panels/SettingsRows.cs", "UI/Data/SettingsData.cs", "ImGui/Panels/SettingsDrawerBodies.cs"]

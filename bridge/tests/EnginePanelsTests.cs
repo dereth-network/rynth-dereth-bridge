@@ -105,13 +105,14 @@ public partial class WindowsTests
 
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        BridgeTable.Host(ctx, fx.Fed, out HostSlots slots);
         long now = 0;
         var asked = new List<string>();
         var casting = new SpellCasting((op, args, then) =>
         {
             asked.Add($"{op} {args.GetString("field")}");
             then(CallResult.Ok(PluginValue.List(PluginValue.List(PluginValue.From(1349L)))));
-        }, ctx, () => now);
+        }, ctx, slots, () => now);
         casting.OnFrame();
         Assert.Empty(asked);
         casting.WantSpellBars();
@@ -129,7 +130,7 @@ public partial class WindowsTests
         Assert.Equal(2, asked.Count);
 
         Assert.True(casting.Cast(0, 1349));
-        Assert.True(ctx.CastPending);
+        Assert.True(slots.CastPending);
         Assert.False(casting.Cast(0, 2));
     }
 

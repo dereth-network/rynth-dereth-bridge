@@ -13,8 +13,13 @@ namespace RynthSidecar;
 public sealed class HostObjects : IClientObjects, IClientItems, IPlayerTraining
 {
     private readonly HostContext _ctx;
+    private readonly HostSlots? _slots;
 
-    public HostObjects(HostContext ctx) => _ctx = ctx;
+    public HostObjects(HostContext ctx, HostSlots? slots = null)
+    {
+        _ctx = ctx;
+        _slots = slots;
+    }
 
     public uint SelectedId => _ctx.SelectedId;
 
@@ -297,15 +302,15 @@ public sealed class HostObjects : IClientObjects, IClientItems, IPlayerTraining
 
     // ── spending experience ────────────────────────────────────────────────
 
-    /// <summary>As the plugin API's GetTrainingInfo says it: the world source has a trainer.</summary>
-    public bool CanRaise => _ctx.Session.Trainer != null;
+    /// <summary>The raises and trains go through the host's own entries (the sidecar's trainer sends them).</summary>
+    public bool CanRaise => _slots != null;
 
-    public bool CanTrain => _ctx.Session.Trainer is { CanTrain: true };
+    public bool CanTrain => _slots != null;
 
-    /// <summary>The plugin API's Raise: checked against the host's own numbers, then the world source's trainer.</summary>
+    /// <summary>The plugin API's Raise: checked against the host's own numbers, then the sidecar's trainer.</summary>
     public bool Raise(uint kind, uint stype, uint ranks, long xp, out string why)
     {
-        RynthCore.PluginSdk.RaiseResult r = _ctx.Raise(kind, stype, ranks, xp, out _);
+        var r = (RynthCore.PluginSdk.RaiseResult)(_slots?.Raise(kind, stype, ranks, xp) ?? (int)RynthCore.PluginSdk.RaiseResult.Unavailable);
         why = r.ToString();
         return r == RynthCore.PluginSdk.RaiseResult.Sent;
     }
@@ -313,7 +318,7 @@ public sealed class HostObjects : IClientObjects, IClientItems, IPlayerTraining
     /// <summary>The plugin API's TrainSkill.</summary>
     public bool Train(uint skill, int credits, out string why)
     {
-        RynthCore.PluginSdk.RaiseResult r = _ctx.TrainSkill(skill, credits);
+        var r = (RynthCore.PluginSdk.RaiseResult)(_slots?.TrainSkill(skill, credits) ?? (int)RynthCore.PluginSdk.RaiseResult.Unavailable);
         why = r.ToString();
         return r == RynthCore.PluginSdk.RaiseResult.Sent;
     }

@@ -37,8 +37,8 @@ title, as it does any plugin's window (RynthNet's Characters too).
   `/rc spellbar [show|hide|toggle|status]`, `/rc characters`, `/rc skills [show|hide|toggle]`,
   `/rc dashboard classic|modern|tab <tab>` (the Classic window follows the
   dashboard's look, kept across sessions). Other `/rc` verbs are the engine's: they answer that they aren't
-  available here, and never reach the server as chat (`patches/0005-host-commands.patch` lets the sidecar
-  take them before the plugins).
+  available here, and never reach the server as chat (the sidecar answers RynthCore's host's EngineCommand
+  for them).
 - **Through the plugin contract** (`faces/facade/Contract.cs`, answered by `bridge/sidecar/HostContract.cs`
   over the mirror link, on a host with API 0.9):
   - **the vendor:** the Inventory's "Buy how many?" box reads the open vendor from `vendor.info` (its rates,
@@ -59,8 +59,8 @@ title, as it does any plugin's window (RynthNet's Characters too).
     it is also RynthCore's item drag in ImGui, so a plugin's own drop targets (RynthAi's Mini Remote slots)
     take it when it's let go over them, and never on hover or when it's given up elsewhere. A face's own drag
     out of the sidecar's windows isn't carried to the host (the engine doesn't either).
-- **A plugin's buttons open them too:** the plugin API's SetPanelOpen (`patches/0007-set-panel-open.patch` lets
-  the sidecar fill it in) opens, closes, toggles or asks about a face by its title or name, as RynthAi's
+- **A plugin's buttons open them too:** the plugin API's SetPanelOpen (the sidecar's entry in the plugins' table,
+  `bridge/sidecar/BridgeTable.cs`) opens, closes, toggles or asks about a face by its title or name, as RynthAi's
   dashboard does for Settings, Monsters (the Damage panel it was retired into), Nav, the Loot Editor, Meta, the
   maps, Lua, Items, the Inventory and Item Count. The change lands on the next frame. A key with no face here
   (another plugin's window, the engine's Mini Remote) answers "no such panel" and is logged once
@@ -75,14 +75,14 @@ title, as it does any plugin's window (RynthNet's Characters too).
   `consola.ttf`); the tests copy the engine's embedded Barlow there. On Windows, leave it unset.
 - **RynthAi's dashboard drawers:** with the faces on, RynthAi's own dashboard (a `windows` surface) gets the
   bodies of its three drawers that show Settings rows (ranges, patrol, pinned) from the faces, through the
-  plugin API's RenderSettingsDrawer (`patches/0004-settings-drawer.patch` lets the sidecar fill it in).
+  plugin API's RenderSettingsDrawer (the sidecar's entry in the plugins' table).
 - **The Mini Remote** is not a face here: RynthAi draws it whole (toggles, tabs) as its surface
   `miniremote-window`, which the sidecar's `windows` draws in a window of its own, sized as RynthAi asks
   (`"RynthAi miniremote-window 460 40"`). The engine's own Mini Remote face adds only a rail of engine sections,
   and isn't here.
 - **Icons for the plugins:** with the faces on, a plugin's own drawing gets its icons, objects, spells and
   retail pictures from portal.dat as textures (plugin API GetIconTexture, as the engine answers it;
-  `patches/0006-icon-texture.patch` lets the sidecar fill it in), so RynthAi's windows show their item icons. The
+  the sidecar's entry in the plugins' table), so RynthAi's windows show their item icons. The
   first one made in a session is logged (`[faces] icons: …`).
 - **Retail pictures:** the Classic look draws the client's own pictures from `client_portal.dat`, looked for
   in `RYNTH_FACES_AC_DIR` when it is set (the sidecar sets it to its dats: the config's `acFolder`, else beside

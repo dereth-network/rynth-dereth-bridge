@@ -2,8 +2,7 @@
 
   <!--
     rynth-sidecar: RynthCore's headless plugin host (plugin loader, table, world model) with its
-    world fed by another client's message stream instead of its own UDP session.
-      record       a UDP session as rynth-headless runs it, with a tap on its message stream
+    game session fed by another client's message stream.
       replay-host  plays a recording to a mirror-mode client, as the plugin contract's host
       mirror       the sidecar: a mirror-mode client of a host, its world source fed by the frames
       compare      two world dumps, or a replay's per-frame digests against its recording
@@ -30,5 +29,12 @@
     <!-- RynthCore's faces: faces/generator/run.sh generates their sources first (bridge/build.ps1 runs it). -->
     <ProjectReference Include="..\faces\RynthCore.Faces.csproj" />
   </ItemGroup>
+
+  <!-- RynthCore.HostUi brings rynth-host's own cimgui.dll, an x64 one, beside every program that references it, and it
+       takes the place of ImGui.NET's own. The sidecar is 32-bit and draws with ImGui.NET's (or the Rynth install's):
+       a 32-bit publish gets ImGui.NET's 32-bit one back. -->
+  <Target Name="ImGuiNetCimgui" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x86'">
+    <Copy SourceFiles="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))imgui.net/1.91.6.1/runtimes/win-x86/native/cimgui.dll" DestinationFolder="$(PublishDir)" />
+  </Target>
 
 </Project>

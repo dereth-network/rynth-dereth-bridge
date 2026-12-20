@@ -1,11 +1,12 @@
 // ============================================================================
 //  rynth-sidecar - HostRig.cs
-//  RynthCore's headless plugin host over a world source, as rynth-headless's Bot sets it
-//  up: the HostContext, the plugins (each in its own load context), the HostBridge that
-//  turns the world model into plugin events, the status files and their inbox, and the
-//  run's commands (once in the world: 4 s, then 2 s apart; when the stay is up, the end
-//  commands 3 s apart, then Finished). Raises and trains are priced from the run's own dats.
-//  Tick() after the source has taken the frame's messages.
+//  RynthCore's headless plugin host over the fed session, as rynth-headless's Bot sets it
+//  up: the HostContext, the plugins (each in its own load context) with the sidecar's API
+//  table (BridgeTable, HostSlots), the HostBridge that turns the world model into plugin
+//  events, the status files and their inbox, and the run's commands (once in the world: 4 s,
+//  then 2 s apart; when the stay is up, the end commands 3 s apart, then Finished). Raises and
+//  trains are priced from the dats RynthCore's host finds (the run's own, MirrorRunner).
+//  Tick() after the session has taken the frame's messages.
 // ============================================================================
 
 using System.Text;
@@ -20,7 +21,7 @@ namespace RynthSidecar;
 public sealed class HostRig : IDisposable
 {
     private readonly SidecarConfig _cfg;
-    private readonly IWorldSource _source;
+    private readonly FedSession _source;
     private readonly TextWriter? _log;
     private readonly Func<long> _now;
     private readonly StatusExporter? _status;
@@ -31,13 +32,16 @@ public sealed class HostRig : IDisposable
     public HostContext Context { get; }
     public PluginHost? Plugins { get; }
     public HostBridge? Bridge { get; }
+    /// <summary>The table's entries the sidecar answers, with the plugins.</summary>
+    public HostSlots? Slots { get; }
     public bool Finished { get; private set; }
 
     /// <param name="windows">The plugins' windows (<see cref="PluginWindows"/>), whose context and API table entries they get, or none.</param>
-    /// <param name="datFolder">The run's dats, which the XP and skill tables come from; null: the host's own default.</param>
+    /// <param name="datFolder">The run's dats, the folder the plugins are told the client's dats are in; null: none known.</param>
     /// <param name="fill">More of the API table's entries this host answers, set before the plugins load (the shortcut bar and keys).</param>
-    public HostRig(SidecarConfig cfg, IWorldSource source, GeometryWalk? geo, SpellTable? spells, Func<long> nowMs,
-        PluginWindows? windows = null, string? datFolder = null, Action<PluginHost>? fill = null)
+    /// <param name="slots">Set on the table's entries before the plugins load (the client's pages, camera and light).</param>
+    public HostRig(SidecarConfig cfg, FedSession source, GeometryWalk? geo, SpellTable? spells, Func<long> nowMs,
+        PluginWindows? windows = null, string? datFolder = null, Action<BridgeTable>? fill = null, Action<HostSlots>? slots = null)
     {
         _cfg = cfg;
         _source = source;
@@ -56,15 +60,13 @@ public sealed class HostRig : IDisposable
         source.World.InventoryFailed += (item, error) => Note($"[server] inventory move of 0x{item:X8} failed (error 0x{error:X})");
         source.World.Error += (code, text) => Note($"[server] error 0x{code:X}{(text.Length > 0 ? ": " + text : "")}");
 
-        Context = new HostContext(source, cfg.Account, geo, spells) { LogSink = Note, TraceActions = true };
+        Context = new HostContext(source, cfg.Account, geo, spells) { LogSink = Note, TraceActions = true, DatFolder = datFolder };
         ClockPage.Hold();
-        if (datFolder != null) PriceFrom(Context, datFolder, Note);
         if (cfg.Plugins.Count > 0)
         {
-            Plugins = new PluginHost(Context);
+            Plugins = BridgeTable.Host(Context, source, out HostSlots made, windows, fill, slots);
+            Slots = made;
             Say($"process: {(Environment.Is64BitProcess ? "64" : "32")}-bit; {ClockPage.Describe()}");
-            windows?.Fill(Plugins);
-            fill?.Invoke(Plugins);
             string? shared = cfg.PluginShared.Length > 0 ? Path.GetFullPath(cfg.PluginShared) : null;
             if (shared != null) Say($"plugins' shared folder: {shared}");
             foreach (string p in cfg.Plugins)
@@ -76,30 +78,6 @@ public sealed class HostRig : IDisposable
             _status = new StatusExporter(cfg.StatusDir, StatusExporter.MakeClientId(0), cfg.Account) { LastCharacter = cfg.Character ?? "" };
             _status.Context = Context;
         }
-    }
-
-    /// <summary>
-    /// The XP table raises are priced from and the skill table trains are (and the character sheet's skill formulas),
-    /// from <paramref name="folder"/>'s client_portal.dat, the faces' own: never another install's. Unreadable, the
-    /// host has neither (raises answer NotReady, trains NotRaisable), and says so once.
-    /// </summary>
-    public static void PriceFrom(HostContext ctx, string folder, Action<string> note)
-    {
-        XpTable? xp = null;
-        SkillTable? skills = null;
-        string why = "";
-        try
-        {
-            xp = XpTable.Load(folder, out why);
-            if (xp != null) skills = SkillTable.Load(folder, out why);
-        }
-        catch (Exception e)
-        {
-            why = e.Message;
-        }
-        ctx.Xp = xp;
-        ctx.Skills = skills;
-        if (xp == null || skills == null) note($"[host] no XP or skill table from {folder}: {why}");
     }
 
     public void Say(string s)
@@ -117,9 +95,9 @@ public sealed class HostRig : IDisposable
     /// </summary>
     public void AccountIs(string account)
     {
-        if (account.Length == 0 || account == Context.AccountName) return;
+        if (account.Length == 0 || Slots == null || account == Slots.Account) return;
         Note($"[host] the account is \"{account}\"");
-        Context.AccountName = account;
+        Slots.Account = account;
     }
 
     /// <summary>Ask the run to finish: its end commands, then Finished.</summary>
@@ -131,7 +109,12 @@ public sealed class HostRig : IDisposable
     public void Tick()
     {
         SetGameClock();
+        // The cast slot drains at the start of the tick and again right after the plugins' tick; the server messages
+        // the plugins asked for come before their other events.
+        Slots?.DrainCast();
+        Slots?.DeliverServerMessages();
         Bridge?.Tick();
+        Slots?.DrainCast();
         _status?.Tick();
         if (Finished) return;
         long now = _now();
@@ -197,7 +180,7 @@ public sealed class HostRig : IDisposable
             _source.Identify(me);
             return true;
         }
-        return Context.ActInvokeChatParser(cmd);
+        return Slots?.Invoke(cmd) ?? Context.ActInvokeChatParser(cmd);
     }
 
     public void Dispose()
@@ -208,6 +191,7 @@ public sealed class HostRig : IDisposable
             _status.Retire();
         }
         Plugins?.Dispose();
+        Slots?.Unloaded();
         _log?.Dispose();
     }
 }

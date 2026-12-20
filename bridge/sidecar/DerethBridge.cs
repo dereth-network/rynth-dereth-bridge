@@ -9,8 +9,9 @@
 //      C:\Games\RynthCore and C:\Games\RynthSuite; its plugins are the ones the player's RynthCore
 //      loads (%APPDATA%\RynthCore\engine.json's PluginPaths), else RynthAi alone, with its
 //      Runtime\PluginShared;
-//    - the release: the API its PluginShared SDK declares. This host's table is v100's layout, which
-//      v101 kept, so it reports 101 for a 2026.12.13.1 install; a newer API is refused, by name;
+//    - the release: the API its PluginShared SDK declares. RynthCore's host reports the newest it
+//      serves (103 for 2026.12.19.2), which a plugin built for an older one takes too; a newer API is
+//      refused, by name;
 //    - the plugins' data shared with the player's Rynth: RYNTHSUITE_DIR is the install's RynthSuite,
 //      so RynthAi's profiles, metas, navs and loot, the Lua scripts and the other plugins' folders are
 //      the ones the player's Rynth uses (Rynth already runs one copy per game client against them).
@@ -43,8 +44,8 @@ namespace RynthSidecar;
 
 public static class DerethBridge
 {
-    /// <summary>The API this host's table serves: v100's layout, which v101 left as it was.</summary>
-    public const uint HighestApi = 101;
+    /// <summary>The API this host's table serves: RynthCore's headless host's (HostApi.ApiVersion), with the sidecar's entries.</summary>
+    public const uint HighestApi = 103;
 
     /// <summary>The plugins' own chat words, claimed so the client routes them here.</summary>
     private static readonly string[] Claims =
@@ -113,8 +114,7 @@ public static class DerethBridge
             Say($"this Rynth release's plugin API is {v}, newer than the {HighestApi} this bridge serves: its plugins stay off until the bridge is updated");
             return 5;
         }
-        Environment.SetEnvironmentVariable("RYNTH_HEADLESS_API", v.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Say($"the install's plugin API is {v}; the host reports {v}");
+        Say($"the install's plugin API is {v}; the host reports {HighestApi}");
 
         // The plugins' data is the player's own: set before anything in the process asks for it.
         Environment.SetEnvironmentVariable("RYNTHSUITE_DIR", suite);

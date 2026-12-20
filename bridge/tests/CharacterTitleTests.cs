@@ -35,7 +35,10 @@ public unsafe class CharacterTitleTests
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
         using HostContext.Scope scope = ctx.Enter();
-        RynthCoreApiNative* api = HostApi.Build();
+        fx.Fed.Host = ctx;
+        var bridge = new BridgeTable();
+        _ = new HostSlots(fx.Fed, ctx, bridge);
+        RynthCoreApiNative* api = bridge.Api;
         uint me = fx.Me;
 
         // The table: version 1, title 5 on display, titles 5 and 9 held.

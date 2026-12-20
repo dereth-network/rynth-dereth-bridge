@@ -1,6 +1,6 @@
 // ============================================================================
 //  rynth-sidecar - ContractActions.cs
-//  Each request the world source hands out, as calls of the plugin contract: an action goes
+//  Each request the fed session hands out, as calls of the plugin contract: an action goes
 //  through `act.request` with the action's own name and arguments (`act.use`, `items.move`,
 //  `magic.cast`, `nav.face`, ...), a chat line through `chat.send` or `chat.print`. The host
 //  carries each out under its own queue, pacing and world policy, and its outcome comes back
@@ -8,7 +8,8 @@
 //  model already reads.
 //
 //  A request with no contract operation maps to no call (Calls is empty) and says why: the
-//  sidecar logs it, and its slot still answers as it does (the request was asked for).
+//  sidecar logs it, and its slot still answers as it does (the request was asked for). The
+//  raises and trains go through the sidecar's trainer instead (MirrorRunner).
 // ============================================================================
 
 using RemotePlugin.Sdk;
@@ -80,7 +81,19 @@ public static class ContractActions
             // RynthCore sets the heading on the body at once, whatever the angle: so does the contract's at-once face.
             case "FaceHeading": return One(Act("nav.face", ("heading", (double)r.F32("heading")), ("at_once", true)));
             case "Jump": return One(Jump(r.F32("extent"), r.F32("vx"), r.F32("vy")));
-            case "Forget": return None("no way to drop an object from the client (the sidecar's own copy drops it)");
+            case "Lifestone": return One(Send("/lifestone"));
+            case "VendorBuy":
+            {
+                uint[] ids = (uint[])r["items"]!;
+                int[] counts = (int[])r["counts"]!;
+                var rows = ids.Select((id, i) => PluginValue.Map(("id", id), ("count", Math.Max(1, counts[i]))));
+                return One(Act("vendor.buy", ("items", PluginValue.List(rows))));
+            }
+            case "VendorSell":
+                return One(Act("vendor.sell", ("ids", PluginValue.List(((uint[])r["items"]!).Select(i => PluginValue.From(i))))));
+            case "Raise": return None("raised through the sidecar's trainer, a rank at a time");
+            case "TrainSkill": return None("trained through the sidecar's trainer");
+            case "Unread": return None(r.Str("why"));
             case "TradeOpen": return One(Act("trade.open", ("id", r.U32("target"))));
             // The host puts it in the next free place on the player's side, as slot 0 asks.
             case "TradeAdd": return One(Act("trade.add", ("id", r.U32("item"))));

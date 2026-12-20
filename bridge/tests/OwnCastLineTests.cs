@@ -53,7 +53,7 @@ public class OwnCastLineTests
         }
         var logged = new List<string>();
         var ctx = new HostContext(fed, "rynthbot", null, null) { LogSink = logged.Add };
-        var plugins = new PluginHost(ctx);
+        var plugins = BridgeTable.Host(ctx, fed, out _);
         string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
         File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
         Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
@@ -72,7 +72,7 @@ public class OwnCastLineTests
         uint spell = fed.World.Player.SpellBook.First();
         using (ctx.Enter())
             Assert.True(ctx.ActCast(fed.World.Objects.Values.First(o => o.IsCreature && o.Id != fed.World.Player.Id && (o.Desc.DescriptionFlags & 0x8) == 0).Id, (int)spell));
-        // The cast waits in the host's cast slot for the next tick (patch 0022).
+        // RynthCore's host's own cast (not the plugins' slot) goes at once; a tick passes before the answer.
         bridge.Tick();
         // Every call out answered, the cast's among them (the link's own start-up calls answer too).
         Assert.True(SpinWait.SpinUntil(() => link.Unanswered == 0, TimeSpan.FromSeconds(30)), "the host's answer");

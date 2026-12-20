@@ -1,7 +1,6 @@
 // ============================================================================
 //  rynth-sidecar - Program.cs
 //
-//    rynth-sidecar record --config <json>
 //    rynth-sidecar replay-host --recording <file> --endpoint-file <file>
 //                  [--speed <x>] [--selection recorded|requested] [--calls <file>] [--frames <n>]
 //    rynth-sidecar mirror --config <json> [--endpoint-file <file>] [--dump <file>] [--digests <file>]
@@ -39,12 +38,6 @@ public static class Program
         {
             switch (args[0])
             {
-                case "record":
-                {
-                    SidecarConfig cfg = SidecarConfig.Load(Opt("--config"));
-                    UseProfile(cfg);
-                    return UdpRecorder.Run(cfg);
-                }
                 case "profile":
                     return PluginProfile.Print(SidecarConfig.Load(Opt("--config")));
                 case "replay-host":
@@ -101,8 +94,7 @@ public static class Program
 
     private static int Usage()
     {
-        Console.Error.WriteLine("usage: rynth-sidecar record --config <json>");
-        Console.Error.WriteLine("       rynth-sidecar replay-host --recording <file> --endpoint-file <file> [--speed x] [--selection recorded|requested] [--calls <file>] [--frames n]");
+        Console.Error.WriteLine("usage: rynth-sidecar replay-host --recording <file> --endpoint-file <file> [--speed x] [--selection recorded|requested] [--calls <file>] [--frames n]");
         Console.Error.WriteLine("       rynth-sidecar mirror --config <json> [--endpoint-file f] [--dump f] [--digests f] [--summary f] [--pace free|lockstep] [--no-plugins] [--stay s] [--log f] [--trace f]");
         Console.Error.WriteLine("                            [--enter-world] [--stop-file f] [--quit-host]");
         Console.Error.WriteLine("       rynth-sidecar compare digests <recording> <digests.tsv> | compare dumps <a.json> <b.json>");

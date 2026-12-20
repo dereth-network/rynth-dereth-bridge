@@ -54,7 +54,7 @@ public sealed partial class WindowsTests
         var host = new Host();
         // A surface the plugin's manifest doesn't name is drawn bare, in a frameless window of its own.
         using var windows = new PluginWindows(host.Send, new[] { PluginWindows.Parse("Drawer window:loose 100 100") });
-        using var plugins = new PluginHost(ctx) { ImGuiContext = windows.Context };
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _, windows);
         Assert.True(plugins.Load(Drawer()));
         Assert.Contains("[Plugin] drawer: a context", logged);
         windows.Attach(plugins);
@@ -107,8 +107,7 @@ public sealed partial class WindowsTests
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = logged.Add };
         var host = new Host();
         using var windows = new PluginWindows(host.Send, new[] { PluginWindows.Parse("Drawer window:panel 100 100") });
-        using var plugins = new PluginHost(ctx);
-        windows.Fill(plugins);
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _, windows);
         Assert.True(plugins.Load(Drawer()));
         windows.Attach(plugins);
         windows.Handle("ui.immediate.screen", PluginValue.Map(
@@ -202,8 +201,7 @@ public sealed partial class WindowsTests
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = logged.Add };
         var host = new Host();
         using var windows = new PluginWindows(host.Send, new[] { PluginWindows.Parse("Drawer window:panel 100 100") });
-        using var plugins = new PluginHost(ctx);
-        windows.Fill(plugins);
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _, windows);
         Assert.True(plugins.Load(Drawer()));
         windows.Attach(plugins);
         windows.Handle("ui.immediate.screen", PluginValue.Map(
@@ -355,6 +353,8 @@ public sealed partial class WindowsTests
         public readonly HostContext Context;
         /// <summary>What the session asked of the host it mirrors (chat printed, selections, ...).</summary>
         public RequestLog Requests = null!;
+        /// <summary>The table's entries the sidecar answers.</summary>
+        public HostSlots Slots = null!;
         /// <summary>The clicks the last sweeps made.</summary>
         public int Clicks;
 
@@ -404,14 +404,10 @@ public sealed partial class WindowsTests
             var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = Note };
             Context = ctx;
             Windows = new PluginWindows(Host.Send, surfaces, faces) { Log = Note };
-            Plugins = new PluginHost(ctx)
-            {
-                ImGuiContext = Windows.Context, RenderSettingsDrawer = Windows.SettingsDrawer, GetIconTexture = Windows.IconTexture,
-                SetPanelOpen = Windows.PanelOpen, GetUiColor = Windows.UiColor, GetUiFont = Windows.UiFont,
-                UiSubmit = Windows.UiSubmitSlot, UiPollEvents = Windows.UiPollEventsSlot, UiGetInfo = Windows.UiGetInfoSlot,
-            };
+            Plugins = BridgeTable.Host(ctx, fx.Fed, out HostSlots slots, Windows);
+            Slots = slots;
             Assert.True(Plugins.Load(Alone(plugin)));
-            Windows.Attach(Plugins, () => PluginWindows.PoseOf(fx.World.PlayerObject?.Position));
+            Windows.Attach(Plugins, () => PluginWindows.PoseOf(fx.World.PlayerObject?.Position), Slots);
             Windows.Handle("ui.immediate.screen", PluginValue.Map(
                 ("width", PluginValue.From(800.0)), ("height", PluginValue.From(600.0)), ("scale", PluginValue.From(1.0))));
         }
@@ -762,7 +758,7 @@ public sealed partial class WindowsTests
         Assert.DoesNotContain(rig.Logged, l => l.Contains("[faces] Settings"));
         // The game client's own tabs are left out: nothing here applies them.
         var tabs = (System.Collections.IEnumerable)typeof(RynthCore.Faces.FacesHost).Assembly.GetType("RynthCore.Engine.UI.Data.SettingsSchema")!
-            .GetProperty("Tabs")!.GetValue(null)!;
+            .GetField("Tabs")!.GetValue(null)!;
         var names = tabs.Cast<object>().Select(t => (string)t.GetType().GetProperty("Name")!.GetValue(t)!).ToList();
         Assert.Contains("General", names);
         Assert.DoesNotContain("Game Client", names);
@@ -1112,8 +1108,8 @@ public sealed partial class WindowsTests
         Assert.True(ctx.ActInvokeChatParser("/rc vendor list"));
         Assert.Contains(rig.Printed, l => l.StartsWith("/rc vendor isn't available here"));
         Assert.Equal(before, rig.Requests.Requests.Count(r => r.Op != "Print"));
-        Assert.False(ctx.HostCommands!("hello there"));
-        Assert.False(ctx.HostCommands!("/ra start"));
+        Assert.Null(ctx.EngineCommand!("hello there"));
+        Assert.Null(ctx.EngineCommand!("/ra start"));
     }
 
     /// <summary>
@@ -1259,25 +1255,25 @@ public sealed partial class WindowsTests
         /// <summary>The trained skill's ranks and XP spent, and the XP table's price of each rank.</summary>
         public readonly uint Ranks, Spent, Step = 1000;
         private readonly object? _was;
+        private readonly RynthCore.Headless.Dat.SkillBaseInfo? Extra;
 
         public SkillsRig(bool untrained)
         {
             HostContext ctx = Rig.Context;
             var me = ctx.World.Player;
             var contract = new HostContract((_, _, _) => { }, (_, _, _) => { }, () => PluginValue.Null,
-                new VendorDesk((_, _, _) => { }, (_, _, _, _) => { }), () => Now);
-            ((FedSession)ctx.Session).Trainer = new Trainer((a, args, _) => Acts.Add((a, args["id"].AsInt64())), () => contract.Activated);
+                new VendorDesk((_, _, _) => { }), () => Now);
+            // Wired as MirrorRunner wires them: the host's raise and train requests go to the trainer.
+            var trainer = new Trainer((a, args, _) => Acts.Add((a, args["id"].AsInt64())), () => contract.Activated);
+            Rig.Slots.Trainer = trainer;
+            Rig.Requests.Then = r => trainer.Take(r);
             Rig.Windows.Gesture = contract.NoteGesture;
 
             if (untrained)
             {
                 Skill = Enumerable.Range(1, 54).Select(i => (uint)i).First(i => !me.SkillTable.TryGetValue(i, out var k) || k.Training < 2);
                 Cost = 4;
-                var formulas = new RynthCore.Headless.Dat.SkillTable();
-                var known = (Dictionary<uint, RynthCore.Headless.Dat.SkillBaseInfo>)typeof(RynthCore.Headless.Dat.SkillTable)
-                    .GetField("_skills", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(formulas)!;
-                known[Skill] = new RynthCore.Headless.Dat.SkillBaseInfo(Skill, "Untrained", 2, 1, default) { TrainedCost = (int)Cost };
-                ctx.Skills = formulas;
+                Extra = new RynthCore.Headless.Dat.SkillBaseInfo(Skill, "Untrained", 2, 1, default) { TrainedCost = (int)Cost, FromDat = true };
             }
             else
             {
@@ -1286,8 +1282,8 @@ public sealed partial class WindowsTests
                 Step = Math.Max(Step, s.Xp / (s.Ranks + 1u) + 1);
                 Cost = (s.Ranks + 1L) * Step - s.Xp;
             }
-            RynthCore.Headless.Dat.XpTable xp = TrainingTests.Table(Step);
-            ctx.Xp = xp;
+            TrainingTests.XpArrays xp = TrainingTests.Arrays(Step);
+            TrainingTests.Price(ctx, xp, Extra);
 
             // The face's portal.dat tables: the same XP, and the one skill. (Read once per process: one being read
             // for an earlier test is let finish first, and what was there is put back after.)
@@ -1366,7 +1362,7 @@ public sealed partial class WindowsTests
         rig.Shoot("skills-raise");
         Assert.True(raised, $"{rig.Clicks} clicks; nothing was raised\n" + string.Join("\n", rig.Logged.Distinct().Take(30)));
         Assert.Equal(("character.raise_skill", (long)skills.Skill), Assert.Single(skills.Acts));
-        Assert.Contains($"[host] raise 3/{skills.Skill} +1 for {skills.Cost:N0} XP", rig.Logged);
+        Assert.Contains($"[training] raise skill {skills.Skill} with {skills.Cost:N0} XP", rig.Logged);
         Assert.DoesNotContain(rig.Logged, l => l.StartsWith("[faces] Skills"));
     }
 
@@ -1395,7 +1391,7 @@ public sealed partial class WindowsTests
         rig.Shoot("skills-train");
         Assert.True(trained, $"{rig.Clicks} clicks; nothing was trained\n" + string.Join("\n", rig.Logged.Distinct().Take(30)));
         Assert.Equal(("character.train_skill", (long)skills.Skill), Assert.Single(skills.Acts));
-        Assert.Contains($"[host] train skill {skills.Skill} for 4 credits", rig.Logged);
+        Assert.Contains($"[training] train skill {skills.Skill} with 4 credits", rig.Logged);
     }
 
     /// <summary>
@@ -1415,7 +1411,7 @@ public sealed partial class WindowsTests
         skills.Now += HostContract.ActivationMs + 1;
         Assert.False(skills.Raise(skills.Cost));
         Assert.Empty(skills.Acts);
-        Assert.DoesNotContain(rig.Logged, l => l.StartsWith("[host] raise"));
+        Assert.DoesNotContain(rig.Logged, l => l.StartsWith("[training] raise"));
         Assert.Contains($"[faces] Skills: raise Skill {skills.Skill} +1 not sent: SendFailed", rig.Logged);
         skills.Click();
         Assert.True(skills.Raise(skills.Cost));
@@ -1439,7 +1435,7 @@ public sealed partial class WindowsTests
         skills.Click();
         Assert.True(skills.Raise(asked), string.Join("\n", rig.Logged.Where(l => l.StartsWith("[faces] Skills"))));
         Assert.Equal(("character.raise_skill", (long)skills.Skill), Assert.Single(skills.Acts));
-        Assert.Contains($"[host] raise 3/{skills.Skill} +100 for {hundred:N0} XP", rig.Logged);
+        Assert.Contains($"[training] raise skill {skills.Skill} with {hundred:N0} XP", rig.Logged);
     }
 
     /// <summary>

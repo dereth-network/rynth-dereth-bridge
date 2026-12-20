@@ -1,4 +1,4 @@
-// The fed world source on its own: the login's messages and facts give the world model the UDP session
+// The fed session on its own: the login's messages and facts give the world model the UDP session
 // would have, frame for frame, holding what the messages say; the session state follows the messages; the
 // selection and the chat window are the client's; the player's place comes from the facts, or from what the
 // client reported. The host's cast gate is busy while the client says its body still plays a motion.
@@ -66,8 +66,6 @@ public class FedSessionTests
         Assert.Equal(SyntheticLogin.Spells.Order(), p.SpellBook.Order());
         Assert.Equal(SyntheticLogin.Buffs.Append(SyntheticLogin.Cast).Select(b => (b.Spell, b.StatKey, b.Amount)),
             p.ActiveEnchantments.Select(e => (e.SpellId, e.StatModKey, e.StatModValue)));
-        Assert.Equal(SyntheticLogin.Titles, p.TitleBook);
-        Assert.Equal(SyntheticLogin.DisplayTitle, p.DisplayTitle);
         Assert.True(w.PlayerObject.TryGetInt(25, out int level));
         Assert.Equal(SyntheticLogin.Level, level);
         Assert.True(w.PlayerObject.TryGetInt64(2, out long unassigned));
@@ -116,7 +114,7 @@ public class FedSessionTests
 
         // The stand-in RynthAi over it hears the login (RynthAi's windows wait for it).
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
-        using var plugins = new PluginHost(ctx);
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _);
         string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
         File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
         Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
@@ -177,6 +175,7 @@ public class FedSessionTests
     {
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        fx.Fed.Host = ctx;
         ctx.Events.Drain();
         fx.Requests.Requests.Clear();
         uint creature = fx.Creature.Id;
@@ -194,6 +193,7 @@ public class FedSessionTests
     {
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        fx.Fed.Host = ctx;
         ctx.Events.Drain();
         fx.Requests.Requests.Clear();
         uint creature = fx.Creature.Id, usable = fx.Usable.Id;
@@ -217,24 +217,31 @@ public class FedSessionTests
     }
 
     [Fact]
-    public void The_chat_window_lines_are_the_clients_and_the_host_prints_none_of_its_own()
+    public void The_chat_window_lines_are_the_clients_and_a_line_the_host_prints_itself_is_heard_once()
     {
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
-        using var plugins = new PluginHost(ctx);
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _);
         _ = new HostBridge(ctx, plugins);
         ctx.Events.Drain();
         int errors = ctx.LastWeenieError.Seq;
 
-        // "You're too busy!" (0x1D) carries only a code: the UDP host prints its own line for it.
+        // "You're too busy!" (0x1D) carries only a code: RynthCore's host prints retail's line for it itself, and the
+        // client's own copy of that line, when it comes, is not heard again.
         fx.Fed.Received(new WireWriter(20).U32(0xF7B0).U32(fx.Me).U32(9998).U32(0x028A).U32(0x1D).ToArray());
-        Assert.Empty(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
+        Assert.Equal(new PluginEvent.ChatWindowText("You're too busy!", 5), Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>()));
         Assert.Equal(errors + 1, ctx.LastWeenieError.Seq);
         Assert.Equal(0x1Du, ctx.LastWeenieError.Error);
-
         fx.Fed.ChatLine(5, "You're too busy!");
-        var line = Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
-        Assert.Equal(new PluginEvent.ChatWindowText("You're too busy!", 5), line);
+        Assert.Empty(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
+        Assert.Equal(1, fx.Fed.DerivedLinesDropped);
+
+        // Any other line the client prints is heard as it printed it; so is the same line again later.
+        fx.Fed.ChatLine(7, "You cast Strength Other I on yourself");
+        Assert.Equal(new PluginEvent.ChatWindowText("You cast Strength Other I on yourself", 7), Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>()));
+        fx.Now += FedSession.DerivedLineMs + 1;
+        fx.Fed.ChatLine(5, "You're too busy!");
+        Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
     }
 
     [Fact]
@@ -268,17 +275,18 @@ public class FedSessionTests
     {
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        BridgeTable.Host(ctx, fx.Fed, out HostSlots slots);
         // A host that doesn't say: only a cast would make the gate busy.
         Assert.Null(fx.Fed.Animating);
-        Assert.Equal(0, ctx.CastBusyState);
-        bool readyBefore = ctx.PlayerReady;
+        Assert.Equal(0, slots.CastBusy);
+        bool readyBefore = slots.PlayerReady;
 
         fx.Fed.Animating = true;
-        Assert.Equal(1, ctx.CastBusyState);
-        Assert.False(ctx.PlayerReady);
+        Assert.Equal(1, slots.CastBusy);
+        Assert.False(slots.PlayerReady);
 
         fx.Fed.Animating = false;
-        Assert.Equal(0, ctx.CastBusyState);
-        Assert.Equal(readyBefore, ctx.PlayerReady);
+        Assert.Equal(0, slots.CastBusy);
+        Assert.Equal(readyBefore, slots.PlayerReady);
     }
 }

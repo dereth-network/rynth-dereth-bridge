@@ -71,11 +71,11 @@ Close the issue once a run succeeds; Actions > Release > Run workflow with the t
 ## RynthLink
 
 RynthLink is Rynth's own protocol for clients other than the retail one, spoken by `rynth-host`, which
-is on the `rynthhost` branches of RynthCore and RynthSuite and in no Rynth release yet. `rynthlink/` is
-Dereth's side of it: a Dereth plugin in its own process that connects to `rynth-host` and turns each
-game action Rynth asks for into one of Dereth's own plugin actions. It uses RynthLink's C# client
-unchanged and patches nothing of Rynth. Once `rynth-host` is released, the bridge players install here
-moves to it, and the patched host above goes away.
+ships with Rynth since release 2026.12.19.2. `rynthlink/` is Dereth's side of it: a Dereth plugin in its
+own process that connects to `rynth-host` and turns each game action Rynth asks for into one of Dereth's
+own plugin actions. It uses RynthLink's C# client unchanged and patches nothing of Rynth. `rynth-host`
+doesn't draw RynthCore's own panels yet (the world map, the mini map, the dungeon map and the rest of
+the faces), so the bridge players install here stays the one above until it does.
 
 ## For contributors
 
@@ -119,7 +119,9 @@ The workflow builds each new release by itself. When it fails:
 
 1. `bash scripts/rynth.sh pins > pins` pins the newest release;
 2. `bash bridge/patches/apply.sh` says which patch no longer applies, and leaves the ones before it
-   applied in `third_party/RynthCore`. Make that one again against the new release: commit the
+   applied in `third_party/RynthCore`. If the release does that job itself now, drop the patch. Else make
+   it again against the new release, or better do it in the sidecar instead (the plugins' table entries
+   are the sidecar's own, `bridge/sidecar/BridgeTable.cs`): commit the
    earlier ones there (`git -C third_party/RynthCore commit -qam earlier`), apply it with
    `git apply --reject`, finish the rejected parts by hand, then write it again with
    `git -C third_party/RynthCore add -N . && git -C third_party/RynthCore diff > bridge/patches/<its name>`.

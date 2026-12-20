@@ -1,7 +1,6 @@
-// RynthAi's vendor and trade slots in the sidecar, called through the stand-in RynthAi (bridge/tests/fakeai) as
-// RynthAi makes them, through RynthCoreHost: the open vendor read from the host's vendor.info and bought from and
-// sold to through act.request (the vendor desk, over a host the test plays); a trade between players read from
-// the server's trade events, and asked for as the contract's trade actions.
+// RynthAi's vendor and trade slots in the sidecar: RynthCore's own, read from the server's messages in the client's
+// stream, called through the stand-in RynthAi (bridge/tests/fakeai) as RynthAi makes them; what they send read back
+// into the contract's vendor and trade actions. And the faces' vendor, read from the host's vendor.info.
 
 using System.Runtime.InteropServices;
 using RemotePlugin.Sdk;
@@ -15,36 +14,22 @@ public class CommerceTests
 {
     private const uint Vendor = 0x80001000, Bread = 0x80001001, Taper = 0x80001002, Partner = 0x50000AB1;
 
-    /// <summary>The headless host over the login, the stand-in RynthAi loaded, and a vendor desk whose host the test plays.</summary>
+    /// <summary>The headless host over the login, the stand-in RynthAi loaded.</summary>
     private sealed class Rig
     {
         public readonly Fixture Fx = new Fixture().FeedAll();
         public readonly List<string> Logged = new();
-        public readonly List<(string Op, PluginValue Args)> Calls = new();
-        public readonly List<(string Action, PluginValue Args, Action<bool, string> Done, Action<string> Refused)> Acts = new();
-        public readonly VendorDesk Desk;
         public readonly HostContext Context;
         public readonly PluginHost Plugins;
-        /// <summary>What the host answers vendor.info with.</summary>
-        public PluginValue VendorAnswer = PluginValue.Null;
 
         public Rig()
         {
-            Desk = new VendorDesk((op, args, then) =>
-                {
-                    Calls.Add((op, args));
-                    then(CallResult.Ok(op == "vendor.info" ? VendorAnswer : PluginValue.Null));
-                },
-                (action, args, done, refused) => Acts.Add((action, args, done, refused)),
-                id => id == Bread ? 40 : null);
-            Fx.Fed.Vendors = Desk;
             Context = new HostContext(Fx.Fed, "rynthbot", null, null) { LogSink = Logged.Add };
-            Plugins = new PluginHost(Context);
+            Plugins = BridgeTable.Host(Context, Fx.Fed, out _);
             string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
             string dll = Path.Combine(dir, "fakeai.dll");
             File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), dll);
             Assert.True(Plugins.Load(dll));
-            Desk.OnFrame();
         }
 
         /// <summary>The stand-in's command, as RynthAi's own code would make the call; the lines it logged.</summary>
@@ -90,44 +75,13 @@ public class CommerceTests
         ("buy_list", PluginValue.EmptyList), ("sell_list", PluginValue.EmptyList));
 
     /// <summary>
-    /// RynthAi's vendor slots read the vendor the host's vendor.info names, its terms and each stock row, so it
-    /// sees a vendor to trade with; with none open, none; one closed is gone, and each read again is a new
-    /// generation of its list.
+    /// RynthAi hears a vendor open as the engine tells it (its OnVendorOpen, which AutoVendor and /ub vendor wait for)
+    /// from the server's own ApproachVendor in the client's stream: RynthCore's host reads it.
     /// </summary>
     [Fact]
-    public void Rynthais_vendor_slots_read_the_vendor_the_host_names()
+    public void Rynthai_hears_a_vendor_the_server_opens_through_the_client()
     {
         var rig = new Rig();
-        Assert.Equal(new[] { "vendor trade True", "no vendor", "no vendor status" }, rig.Remote("vendor"));
-        Assert.Contains(rig.Calls, c => c.Op == "events.subscribe" && c.Args.GetString("event") == "commerce.vendor_opened");
-
-        rig.VendorAnswer = Shop(null, 1234);
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
-        var said = rig.Remote("vendor");
-        Assert.Equal("vendor 0x80001000 Tester the Baker gen 1 types 0x20 min 10 max -1 magic False rates 0.5/1.5 alt 0  -1 have -1 coins 1234 items 2 available True in flight False", said[1]);
-        Assert.Equal("vendor item 0x80001001 Bread wcid 258 type 0x20 icon 0x06001234 amount -1 stack 1/1 value 2 unit 2 price 3 burden 5 unlimited True stackable False slot False", said[2]);
-        Assert.Equal("vendor item 0x80001002 Taper wcid 258 type 0x20 icon 0x06001234 amount 50 stack 10/100 value 10 unit 1 price 1 burden 5 unlimited False stackable True slot False", said[3]);
-
-        // A vendor that takes its own currency: what the character holds of it, not its pyreals.
-        rig.VendorAnswer = Shop(PluginValue.Map(("wcid", PluginValue.From(20630L)), ("name", PluginValue.From("Trade Note")),
-            ("server_count", PluginValue.From(7L))), 7);
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_changed", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
-        Assert.Contains("gen 2 types 0x20 min 10 max -1 magic False rates 0.5/1.5 alt 20630 Trade Note 7 have 7 coins -1 items 2", rig.Remote("vendor")[1]);
-
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
-        Assert.Equal("no vendor", rig.Remote("vendor")[1]);
-    }
-
-    /// <summary>
-    /// RynthAi hears the vendor open as the engine tells it (its OnVendorOpen, which AutoVendor and /ub vendor wait
-    /// for): once its list is read, and again each time the list is sent again; a vendor that closes, or another
-    /// opened in its place, is its OnVendorClose (after the other's open, in the engine's order of delivery).
-    /// </summary>
-    [Fact]
-    public void Rynthai_hears_the_vendor_open_and_close_as_the_engine_tells_it()
-    {
-        var rig = new Rig();
-        rig.Desk.TellPlugins(rig.Context.Events);
         var bridge = new HostBridge(rig.Context, rig.Plugins);
         List<string> Heard()
         {
@@ -137,72 +91,56 @@ public class CommerceTests
                 .Select(l => l["[Plugin] fakeai: ".Length..]).ToList();
         }
         Heard();   // the login reaches the plugin
-
-        // The host says a vendor opened; its list is read, and RynthAi hears it.
-        rig.VendorAnswer = Shop(null, 1234);
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
+        // ApproachVendor: the vendor, what it buys, its rates, no currency of its own, one row (bread, no description).
+        rig.Event(0x0062, w => w.U32(Vendor).U32(0x20).I32(10).I32(0).I32(0).F32(0.5f).F32(1.5f).U32(0).I32(0)
+            .U16(0).U16(0).U32(1).U32(5).U32(Bread));
         Assert.Equal(new[] { "vendor open 0x80001000" }, Heard());
-        Assert.Empty(Heard());
-        // The list sent again after a trade: heard again, as the engine's hook calls it on each.
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_changed", PluginValue.Map(("id", PluginValue.From((long)Vendor)))));
-        Assert.Equal(new[] { "vendor open 0x80001000" }, Heard());
-        // Another vendor in its place: the other opens and the first closes, delivered in the engine's order.
-        rig.VendorAnswer = Shop(null, 1234, 0x80002000);
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Map(("id", PluginValue.From(0x80002000L)))));
-        Assert.Equal(new[] { "vendor open 0x80002000", "vendor close 0x80001000" }, Heard());
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Map(("id", PluginValue.From(0x80002000L)))));
-        Assert.Equal(new[] { "vendor close 0x80002000" }, Heard());
-        // A close with none open says nothing.
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Null));
-        Assert.Empty(Heard());
     }
 
     /// <summary>
-    /// RynthAi's buy and sale go to the host as act.request's vendor.buy and vendor.sell, and the status slot tells
-    /// how each went: sent, then done when the host answers (accepted, timed out, or refused by the server); one
-    /// the host refuses at the call, one for an item not on the list or while another waits is refused, never asked.
+    /// A buy and a sale RynthCore's host sends (its own vendor's game actions) are read back into the contract's
+    /// vendor.buy, each row with its count, and vendor.sell, each item whole.
     /// </summary>
     [Fact]
-    public void Rynthais_buy_and_sale_go_to_the_host_and_its_status_follows_them()
+    public void A_buy_and_a_sale_the_host_sends_are_the_contracts_vendor_actions()
     {
-        var rig = new Rig();
-        Assert.Equal(new[] { "vendor buy -> 0" }, rig.Remote("vendor-buy", "0x80001001:2"));
-        Assert.Equal("vendor status 1 Refused None buy True 0x00000000 rows 1 estimate 0 no vendor is open", rig.Remote("vendor")[^1]);
+        byte[] buy = VendorWire.BuyPayload(Vendor, new[] { Bread, Taper }, new[] { 2, 5 }, 0);
+        var call = ContractActions.Map(Requests.Read(VendorWire.Buy, buy, out _)!).Calls.Single();
+        Assert.Equal(("act.request", "vendor.buy"), (call.Op, call.Args.GetString("action")));
+        Assert.Equal(new[] { ((long)Bread, 2L), ((long)Taper, 5L) },
+            call.Args["args"]["items"].AsList().Select(r => (r["id"].AsInt64(), r["count"].AsInt64())));
 
-        rig.VendorAnswer = Shop(null, 1234);
-        rig.Desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Null));
-        Assert.Equal(new[] { "vendor buy -> 2" }, rig.Remote("vendor-buy", "0x80001001:2,0x80001002:5"));
-        var (action, args, done, _) = rig.Acts.Single();
-        Assert.Equal("vendor.buy", action);
-        Assert.Equal(new[] { (0x80001001L, 2L), (0x80001002L, 5L) },
-            args["items"].AsList().Select(r => (r["id"].AsInt64(), r["count"].AsInt64())));
-        Assert.Equal("vendor status 2 Sent None buy True 0x80001000 rows 2 estimate 11 Buying...", rig.Remote("vendor")[^1]);
-        Assert.Contains("in flight True", rig.Remote("vendor")[1]);
-        // One at a time.
-        Assert.Equal(new[] { "vendor sell -> 0" }, rig.Remote("vendor-sell", "0x80001001"));
-        Assert.EndsWith("a buy or a sale is already waiting for the vendor", rig.Remote("vendor")[^1]);
-        done(true, "");
-        Assert.Equal("vendor status 2 Done Accepted buy True 0x80001000 rows 2 estimate 11 Bought.", rig.Remote("vendor")[^1]);
+        byte[] sell = VendorWire.SellPayload(Vendor, new[] { Bread }, new[] { 3 });
+        call = ContractActions.Map(Requests.Read(VendorWire.Sell, sell, out _)!).Calls.Single();
+        Assert.Equal("vendor.sell", call.Args.GetString("action"));
+        Assert.Equal(new[] { (long)Bread }, call.Args["args"]["ids"].AsList().Select(i => i.AsInt64()));
+        // A payload cut short is no request, and says so.
+        Assert.Null(Requests.Read(VendorWire.Buy, buy.AsSpan(0, 10), out string? why));
+        Assert.Contains("too short", why);
+    }
 
-        // A sale: what the vendor pays for the item's value, and a server's refusal.
-        Assert.Equal(new[] { "vendor sell -> 4" }, rig.Remote("vendor-sell", "0x80001001"));
-        (action, args, done, _) = rig.Acts[^1];
-        Assert.Equal("vendor.sell", action);
-        Assert.Equal(new[] { 0x80001001L }, args["ids"].AsList().Select(i => i.AsInt64()));
-        done(false, "refused (0x0429)");
-        Assert.Equal("vendor status 4 Done AnsweredNoRefresh buy False 0x80001000 rows 1 estimate 20 refused (0x0429)", rig.Remote("vendor")[^1]);
-
-        // Timed out; refused by the host at the call; an item not on the vendor's list never asked.
-        rig.Remote("vendor-buy", "0x80001002:1");
-        rig.Acts[^1].Done(false, "timeout");
-        Assert.Contains("Done TimedOut", rig.Remote("vendor")[^1]);
-        rig.Remote("vendor-buy", "0x80001002:1");
-        rig.Acts[^1].Refused("denied_by_world");
-        Assert.Contains("Refused None buy True 0x80001000 rows 1 estimate 1 denied_by_world", rig.Remote("vendor")[^1]);
-        int asked = rig.Acts.Count;
-        Assert.Equal(new[] { "vendor buy -> 0" }, rig.Remote("vendor-buy", "0x80009999:1"));
-        Assert.Equal(asked, rig.Acts.Count);
-        Assert.EndsWith("0x80009999 is not on the vendor's list", rig.Remote("vendor")[^1]);
+    /// <summary>The faces' buy box reads the vendor the host's vendor.info names, again on each change, none once it closes.</summary>
+    [Fact]
+    public void The_faces_vendor_is_the_one_the_hosts_vendor_info_names()
+    {
+        var calls = new List<string>();
+        PluginValue answer = PluginValue.Null;
+        var desk = new VendorDesk((op, args, then) =>
+        {
+            calls.Add(op == "events.subscribe" ? args.GetString("event")! : op);
+            then(CallResult.Ok(op == "vendor.info" ? answer : PluginValue.Null));
+        });
+        desk.OnFrame();
+        Assert.Contains("commerce.vendor_opened", calls);
+        Assert.Null(desk.Answer);
+        answer = Shop(null, 1234);
+        desk.OnEvent(new HostEvent("commerce.vendor_opened", PluginValue.Null));
+        Assert.Equal(Vendor, (uint)desk.Answer!["id"].AsInt64());
+        answer = Shop(null, 7, 0x80002000);
+        desk.OnEvent(new HostEvent("commerce.vendor_changed", PluginValue.Null));
+        Assert.Equal(0x80002000u, (uint)desk.Answer!["id"].AsInt64());
+        desk.OnEvent(new HostEvent("commerce.vendor_closed", PluginValue.Null));
+        Assert.Null(desk.Answer);
     }
 
     /// <summary>

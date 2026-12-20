@@ -2,9 +2,9 @@
 // vendor.info, read as the SDK's typed result), buying from it (vendor.buy), the game's own pages (retail_ui.pages,
 // asked every second of the clock with one ask out at a time, and at once after an open or a close; retail_ui.open
 // and close), and what the player carries on the pointer (the frame fact drag).
-// It is also the plugins' AcPanel (the world source's IRetailPanels): a page opened or closed only while a player's
+// It is also the plugins' AcPanel (the sidecar's IRetailPanels, HostSlots): a page opened or closed only while a player's
 // gesture on the sidecar's windows or a command they typed is live (30 s, as the host's activation lasts), else
-// refused at once, as the host would refuse it. And it is the plugins' world light (the world source's IWorldLight:
+// refused at once, as the host would refuse it. And it is the plugins' world light (the sidecar's IWorldLight:
 // SetAmbientLightFloor and GetAmbientLight): the floor is the host's world.light_floor, sent when it changes (and again
 // when world.light says the host has none while ours is set), and the light is its world.light, asked every half second of the
 // clock with one ask out at a time; a host without world.light (one that draws no world) answers each as not live.

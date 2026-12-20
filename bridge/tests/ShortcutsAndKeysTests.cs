@@ -180,16 +180,19 @@ public unsafe class ShortcutsAndKeysTests
     {
         var fx = new Fixture().FeedAll();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
-        var plugins = new PluginHost(ctx);
         var host = new FakeHost();
         ShortcutsAndKeys keys = host.Keys();
-        keys.Fill(plugins);
-        Assert.All(new[] { plugins.GetShortcuts, plugins.ShortcutAction, plugins.GetActionKeys, plugins.KeyCapture, plugins.SetActionKey },
+        var plugins = BridgeTable.Host(ctx, fx.Fed, out _, fill: keys.Fill);
+        string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
+        Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
+        RynthCore.PluginSdk.RynthCoreApiNative* table = BridgeTable.Of(plugins);
+        Assert.All(new[] { table->GetShortcutsFn, table->ShortcutActionFn, table->GetActionKeysFn, table->KeyCaptureFn, table->SetActionKeyFn },
             p => Assert.NotEqual(IntPtr.Zero, p));
         keys.Toolbar(PluginValue.Map(("slots", PluginValue.List(Slot(3, "item", 0x80000777)))));
         uint* objects = stackalloc uint[18];
         uint* spells = stackalloc uint[18];
-        Assert.Equal(18, ((delegate* unmanaged[Cdecl]<uint*, uint*, int, int>)plugins.GetShortcuts)(objects, spells, 18));
+        Assert.Equal(18, ((delegate* unmanaged[Cdecl]<uint*, uint*, int, int>)table->GetShortcutsFn)(objects, spells, 18));
         Assert.Equal(0x80000777u, objects[2]);
     }
 }

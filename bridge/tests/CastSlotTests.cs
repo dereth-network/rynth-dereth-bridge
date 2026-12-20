@@ -1,4 +1,4 @@
-// The host's cast slot (patches 0022 and 0024): a plugin's cast waits in one slot, held while the world
+// The sidecar's cast slot (HostSlots, the plugins' CastSpell): a plugin's cast waits in one slot, held while the world
 // source's body still plays a motion and dropped once it has waited 3 s; one asked for on the plugins' tick
 // with nothing to wait for goes in that tick, one asked for between ticks on the next. This is RynthCore's
 // own engine behavior (AcMainThreadQueue's cast slot, drained at the first game tick after the plugins'
@@ -14,22 +14,23 @@ namespace RynthSidecar.Tests;
 public class CastSlotTests
 {
     /// <summary>The login, in the world, with a host over it and its log kept; no request yet.</summary>
-    private static (Fixture Fx, HostContext Ctx, List<string> Log) InWorld()
+    private static (Fixture Fx, HostSlots Ctx, List<string> Log) InWorld()
     {
         var fx = new Fixture().FeedAll();
         var log = new List<string>();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = log.Add };
+        BridgeTable.Host(ctx, fx.Fed, out HostSlots slots);
         fx.Requests.Requests.Clear();
-        return (fx, ctx, log);
+        return (fx, slots, log);
     }
 
     private static int CastsSent(Fixture fx) => fx.Requests.Requests.Count(r => r.Op == "Cast");
 
     /// <summary>One host tick, <paramref name="ms"/> after the last.</summary>
-    private static void Tick(Fixture fx, HostContext ctx, long ms = 33)
+    private static void Tick(Fixture fx, HostSlots ctx, long ms = 33)
     {
         fx.Now += ms;
-        ctx.TickAreas();
+        ctx.DrainCast();
     }
 
     /// <summary>
@@ -38,12 +39,12 @@ public class CastSlotTests
     /// tick, the drain after it), <paramref name="ms"/> after the last; <c>CastOnTick</c> has the plugin ask
     /// for a cast on its next tick.
     /// </summary>
-    private static (Fixture Fx, HostContext Ctx, List<string> Log, Action<long> Frame, Action<uint, int> CastOnTick) WithPlugin()
+    private static (Fixture Fx, HostSlots Ctx, List<string> Log, Action<long> Frame, Action<uint, int> CastOnTick) WithPlugin()
     {
         var fx = new Fixture().FeedAll();
         var log = new List<string>();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = log.Add };
-        var plugins = new PluginHost(ctx);
+        var plugins = BridgeTable.Host(ctx, fx.Fed, out HostSlots slots);
         string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
         File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
         Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
@@ -53,7 +54,9 @@ public class CastSlotTests
         void Frame(long ms)
         {
             fx.Now += ms;
+            slots.DrainCast();
             bridge.Tick();
+            slots.DrainCast();
         }
         void CastOnTick(uint target, int spell)
         {
@@ -66,7 +69,7 @@ public class CastSlotTests
                 Marshal.FreeHGlobal(v);
             }
         }
-        return (fx, ctx, log, Frame, CastOnTick);
+        return (fx, slots, log, Frame, CastOnTick);
     }
 
     [Fact]
@@ -82,7 +85,7 @@ public class CastSlotTests
         var cast = Assert.Single(fx.Requests.Requests, r => r.Op == "Cast");
         Assert.Equal(2u, cast.U32("spell"));
         Assert.False(ctx.CastPending);
-        Assert.Equal(1, ctx.CastBusyState);
+        Assert.Equal(1, ctx.CastBusy);
     }
 
     [Fact]
@@ -110,20 +113,20 @@ public class CastSlotTests
     {
         var (fx, ctx, _) = InWorld();
         fx.Fed.Animating = true;
-        Assert.True(ctx.ActCast(0, 2));
+        Assert.True(ctx.QueueCast(0, 2));
         for (int i = 0; i < 6; i++)
             Tick(fx, ctx);
         Assert.Equal(0, CastsSent(fx));
         Assert.True(ctx.CastPending);
         // A second cast while one waits is refused, and nothing changes.
-        Assert.False(ctx.ActCast(0, 3));
+        Assert.False(ctx.QueueCast(0, 3));
 
         fx.Fed.Animating = false;
         Tick(fx, ctx);
         var cast = Assert.Single(fx.Requests.Requests, r => r.Op == "Cast");
         Assert.Equal(2u, cast.U32("spell"));
         Assert.False(ctx.CastPending);
-        Assert.Equal(1, ctx.CastBusyState);
+        Assert.Equal(1, ctx.CastBusy);
     }
 
     [Fact]
@@ -131,7 +134,7 @@ public class CastSlotTests
     {
         var (fx, ctx, log) = InWorld();
         fx.Fed.Animating = true;
-        Assert.True(ctx.ActCast(0, 2));
+        Assert.True(ctx.QueueCast(0, 2));
         // Ticks a tenth of a second apart, the body never still: the cast is dropped after 3 s.
         int ticks = 0;
         while (ctx.CastPending && ticks < 40)
@@ -156,10 +159,10 @@ public class CastSlotTests
         var (fx, ctx, _) = InWorld();
         fx.Fed.Animating = true;
         long asked = fx.Now;
-        Assert.True(ctx.ActCast(0, 2));
-        Tick(fx, ctx, HostContext.CastDeferMaxMs);
+        Assert.True(ctx.QueueCast(0, 2));
+        Tick(fx, ctx, HostSlots.CastDeferMaxMs);
         Assert.True(ctx.CastPending);
-        Assert.Equal(asked + HostContext.CastDeferMaxMs, fx.Now);
+        Assert.Equal(asked + HostSlots.CastDeferMaxMs, fx.Now);
         Tick(fx, ctx, 1);
         Assert.False(ctx.CastPending);
         Assert.Equal(0, CastsSent(fx));
@@ -172,7 +175,7 @@ public class CastSlotTests
     {
         var (fx, ctx, _) = InWorld();
         fx.Fed.Animating = false;
-        Assert.True(ctx.ActCast(0, 2));
+        Assert.True(ctx.QueueCast(0, 2));
         Assert.Equal(0, CastsSent(fx));
         Tick(fx, ctx);
         Assert.Equal(1, CastsSent(fx));

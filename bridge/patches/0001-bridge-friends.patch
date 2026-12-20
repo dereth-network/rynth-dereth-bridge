@@ -1,0 +1,17 @@
+diff --git a/src/RynthCore.Headless/BridgeFriends.cs b/src/RynthCore.Headless/BridgeFriends.cs
+new file mode 100644
+index 0000000..e1a0932
+--- /dev/null
++++ b/src/RynthCore.Headless/BridgeFriends.cs
+@@ -0,0 +1,11 @@
++// ============================================================================
++//  RynthCore.Headless - BridgeFriends.cs
++//  The Rynth Dereth Bridge's sidecar hosts this assembly's plugin host with its game session
++//  fed by the Dereth client (a GameSession of its own), so it reaches the host's internals as
++//  the host's own programs and tests do. A file of its own, so it applies to any release.
++// ============================================================================
++
++using System.Runtime.CompilerServices;
++
++[assembly: InternalsVisibleTo("rynth-sidecar")]
++[assembly: InternalsVisibleTo("RynthSidecar.Tests")]

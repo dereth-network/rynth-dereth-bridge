@@ -30,6 +30,8 @@ using System.Text;
 using RemotePlugin.Sdk;
 using RynthCore.Headless.Host;
 
+using RynthCore.PluginSdk;
+
 namespace RynthSidecar;
 
 public sealed class ShortcutsAndKeys
@@ -335,14 +337,15 @@ public sealed class ShortcutsAndKeys
     private static ShortcutsAndKeys? _live;
 
     /// <summary>Before the plugins load: this answers the table's five entries (one sidecar has one bar and one set of keys).</summary>
-    public unsafe void Fill(PluginHost plugins)
+    public unsafe void Fill(BridgeTable table)
     {
         _live = this;
-        plugins.GetShortcuts = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int, int>)&GetShortcutsSlot;
-        plugins.ShortcutAction = (IntPtr)(delegate* unmanaged[Cdecl]<int, int, uint, int>)&ShortcutActionSlot;
-        plugins.GetActionKeys = (IntPtr)(delegate* unmanaged[Cdecl]<byte*, byte*, int, int>)&GetActionKeysSlot;
-        plugins.KeyCapture = (IntPtr)(delegate* unmanaged[Cdecl]<int, byte*, int, int>)&KeyCaptureSlot;
-        plugins.SetActionKey = (IntPtr)(delegate* unmanaged[Cdecl]<byte*, byte*, int, byte*, int, int>)&SetActionKeySlot;
+        RynthCoreApiNative* api = table.Api;
+        api->GetShortcutsFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int, int>)&GetShortcutsSlot;
+        api->ShortcutActionFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, int, uint, int>)&ShortcutActionSlot;
+        api->GetActionKeysFn = (IntPtr)(delegate* unmanaged[Cdecl]<byte*, byte*, int, int>)&GetActionKeysSlot;
+        api->KeyCaptureFn = (IntPtr)(delegate* unmanaged[Cdecl]<int, byte*, int, int>)&KeyCaptureSlot;
+        api->SetActionKeyFn = (IntPtr)(delegate* unmanaged[Cdecl]<byte*, byte*, int, byte*, int, int>)&SetActionKeySlot;
     }
 
     private static unsafe string Utf8(byte* s, int max)

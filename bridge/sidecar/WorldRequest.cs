@@ -1,6 +1,6 @@
-// One request a plugin's action became at the world source: the IWorldSource member it came
-// through ("Use", "Cast", "SetAutoRun", ...) and its arguments, in order. A source hands each to
-// its sink: the recorder writes it down, the mirror link turns it into contract calls.
+// One request a plugin's action became at the fed session: the game action RynthCore's host built, read
+// back (Requests.Read), or the session member it came through ("Use", "Cast", "SetAutoRun", ...), and its
+// arguments, in order. The session hands each to its sink: the mirror link turns it into contract calls.
 
 using System.Globalization;
 using System.Text;
@@ -51,5 +51,13 @@ public interface IRequestSink
 public sealed class RequestLog : IRequestSink
 {
     public List<WorldRequest> Requests { get; } = new();
-    public void Request(WorldRequest request) => Requests.Add(request);
+
+    /// <summary>Told each request too, after it is kept.</summary>
+    public Action<WorldRequest>? Then { get; set; }
+
+    public void Request(WorldRequest request)
+    {
+        Requests.Add(request);
+        Then?.Invoke(request);
+    }
 }

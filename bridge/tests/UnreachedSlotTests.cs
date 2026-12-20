@@ -1,7 +1,8 @@
 // The plugin table's slots RynthAi never reaches, as the sidecar fills them: the sticky confirmation arm (v97), a
 // creature's assessed attributes and the player's own picks (v100), AC's own panels as the host's pages, the drops on
 // a plugin window (WindowsTests, with the other ImGui tests), the world's light through the source's (the host's
-// world.light), and the honest answers for what a source has none of (no world light, the web panel).
+// world.light), and the honest answers for what a source has none of (no world light; no web panel, whose entries
+// stay empty).
 
 using System.Numerics;
 using System.Reflection;
@@ -34,12 +35,22 @@ public unsafe class UnreachedSlotTests
         return (fx, new HostContext(fx.Fed, "rynthbot", null, null));
     }
 
+    /// <summary>The table a plugin of the sidecar's host gets, and the slots behind it.</summary>
+    private static RynthCoreApiNative* Bridged(Fixture fx, HostContext ctx, out HostSlots slots)
+    {
+        PluginHost plugins = BridgeTable.Host(ctx, fx.Fed, out slots);
+        string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
+        Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
+        return BridgeTable.Of(plugins);
+    }
+
     [Fact]
-    public void The_table_is_v100_and_the_sticky_arm_answers_yes_at_its_minimum_leaves_the_rest_and_stays()
+    public void The_table_is_v103_and_the_sticky_arm_answers_yes_at_its_minimum_leaves_the_rest_and_stays()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
-        Assert.Equal(100u, api->Version);
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
+        Assert.Equal(103u, api->Version);
         using var scope = ctx.Enter();
         var arm = (delegate* unmanaged[Cdecl]<uint, int, int, int>)Slot(api, "ArmConfirmationFn");
         var last = (delegate* unmanaged[Cdecl]<uint*, uint*, int*, int*, int*, int>)Slot(api, "GetLastConfirmationFn");
@@ -83,7 +94,7 @@ public unsafe class UnreachedSlotTests
     public void A_creatures_attributes_are_its_last_successful_assess_and_a_failed_roll_keeps_them()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
         using var scope = ctx.Enter();
         var get = (delegate* unmanaged[Cdecl]<uint, uint*, uint*, int>)Slot(api, "GetCreatureAttributesFn");
         uint creature = fx.Creature.Id;
@@ -106,7 +117,7 @@ public unsafe class UnreachedSlotTests
     public void A_pick_is_the_players_own_selection_never_one_a_plugin_made()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
         using var scope = ctx.Enter();
         var pick = (delegate* unmanaged[Cdecl]<uint*, uint*, int>)Slot(api, "GetPlayerPickFn");
         var select = (delegate* unmanaged[Cdecl]<uint, int>)Slot(api, "SelectItemFn");
@@ -144,17 +155,17 @@ public unsafe class UnreachedSlotTests
     public void CameraAction_works_the_sources_camera_and_the_host_is_asked_by_its_controls_name()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
         using var scope = ctx.Enter();
         var action = (delegate* unmanaged[Cdecl]<int, int, int>)Slot(api, "CameraActionFn");
         Assert.Equal(0, action(1, 1));   // a source with no camera
         var camera = new Camera();
-        fx.Fed.Camera = camera;
+        slots.Camera = camera;
         Assert.Equal((1, 1, -1, -1), (action(1, 1), action(1, 0), action(8, 1), action(-1, 1)));
         Assert.Equal(new[] { (1, true), (1, false) }, camera.Worked);
         var calls = new List<(string Op, PluginValue Args)>();
         var contract = new HostContract((op, args, then) => calls.Add((op, args)), (_, _, _) => { }, () => PluginValue.Null,
-            new VendorDesk((_, _, _) => { }, (_, _, _, _) => { }));
+            new VendorDesk((_, _, _) => { }));
         Assert.True(contract.Work(5, true));
         Assert.False(contract.Work(8, true));
         var (op, a) = Assert.Single(calls);
@@ -180,12 +191,12 @@ public unsafe class UnreachedSlotTests
     public void AC_panels_are_the_hosts_pages_by_their_ids_and_one_without_a_page_is_none()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
         using var scope = ctx.Enter();
         var panel = (delegate* unmanaged[Cdecl]<int, int, int>)Slot(api, "AcPanelFn");
         Assert.Equal(-1, panel(7, 0));   // a source with no pages
         var pages = new Pages();
-        fx.Fed.Panels = pages;
+        slots.Panels = pages;
         Assert.Equal((0, 1, -1), (panel(7, 0), panel(16, 0), panel(13, 0)));   // the pack, the map, a page this host lacks
         Assert.Equal(-1, panel(15, 0));   // vitae: no page
         Assert.Equal((1, 1, 1), (panel(7, 2), panel(16, 3), panel(7, 1)));
@@ -208,7 +219,7 @@ public unsafe class UnreachedSlotTests
                     : PluginValue.From(true)));
             },
             (_, _, _) => { }, () => PluginValue.Null,
-            new VendorDesk((_, _, _) => { }, (_, _, _, _) => { }), () => now);
+            new VendorDesk((_, _, _) => { }), () => now);
         IRetailPanels pages = contract;
         contract.OnFrame();
         Assert.Equal((0, 1, -1), (pages.IsOpen("inventory"), pages.IsOpen("map"), pages.IsOpen("spellbook")));
@@ -248,12 +259,12 @@ public unsafe class UnreachedSlotTests
     public void The_world_light_slots_are_the_sources_light_and_the_contracts_world_light()
     {
         var (fx, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
         using var scope = ctx.Enter();
         var set = (delegate* unmanaged[Cdecl]<uint, int>)Slot(api, "SetAmbientLightFloorFn");
         var get = (delegate* unmanaged[Cdecl]<uint*, uint*, int>)Slot(api, "GetAmbientLightFn");
         var light = new WorldLight();
-        fx.Fed.Light = light;
+        slots.Light = light;
         uint client = 7, applied = 7;
         Assert.Equal((1, 1), (set(0xFF404040), get(&client, &applied)));
         Assert.Equal((0xFF333333u, 0xFF404040u), (client, applied));
@@ -276,7 +287,7 @@ public unsafe class UnreachedSlotTests
                 then(has ? CallResult.Ok(op == "world.light" ? answer : PluginValue.Null)
                     : CallResult.Error("failed", "this host has no world.light (" + op + ")"));
             },
-            (_, _, _) => { }, () => PluginValue.Null, new VendorDesk((_, _, _) => { }, (_, _, _, _) => { }), () => now);
+            (_, _, _) => { }, () => PluginValue.Null, new VendorDesk((_, _, _) => { }), () => now);
         IWorldLight world = contract;
         Assert.False(world.SetFloor(0), "not live before the host answers");
         Assert.Empty(calls);   // and a floor of none, with none set, is not asked for
@@ -300,7 +311,7 @@ public unsafe class UnreachedSlotTests
     {
         var calls = new List<(string Op, PluginValue Args, Action<CallResult> Then)>();
         var contract = new HostContract((op, args, then) => calls.Add((op, args, then)), (_, _, _) => { }, () => PluginValue.Null,
-            new VendorDesk((_, _, _) => { }, (_, _, _, _) => { }), now);
+            new VendorDesk((_, _, _) => { }), now);
         return (contract, calls);
     }
 
@@ -508,18 +519,14 @@ public unsafe class UnreachedSlotTests
     [Fact]
     public void There_is_no_world_light_or_web_panel_here_and_each_says_so()
     {
-        var (_, ctx) = Host();
-        RynthCoreApiNative* api = HostApi.Build();
+        var (fx, ctx) = Host();
+        RynthCoreApiNative* api = Bridged(fx, ctx, out _);
         using var scope = ctx.Enter();
         Assert.Equal(0, ((delegate* unmanaged[Cdecl]<uint, int>)Slot(api, "SetAmbientLightFloorFn"))(0x404040));
         uint client = 7, applied = 7;
         Assert.Equal(0, ((delegate* unmanaged[Cdecl]<uint*, uint*, int>)Slot(api, "GetAmbientLightFn"))(&client, &applied));
         Assert.Equal((0u, 0u), (client, applied));
-        var host = new RynthCoreHost(*api);
-        Assert.True(host.HasWebPanel);
-        Assert.Equal((int)WebPanelResult.Unavailable,
-            host.OpenWebPanel(new WebPanelOptions { Url = "https://example.invalid/", Allowlist = new[] { "example.invalid" } }));
-        Assert.Equal((int)WebPanelResult.StaleHandle, ((delegate* unmanaged[Cdecl]<int, int>)Slot(api, "WebPanelCloseFn"))(1));
-        Assert.Equal(WebPanelStatus.None, host.GetWebPanelState(1, out _));
+        // No web panel: its entries are empty, which the SDK reads as an engine without one.
+        Assert.False(new RynthCoreHost(*api).HasWebPanel);
     }
 }

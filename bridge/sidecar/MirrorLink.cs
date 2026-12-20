@@ -5,13 +5,13 @@
 //  window's lines; once at the start it claims the commands Rynth's plugins parse. Then, for each frame the host sends:
 //
 //    1. the answers to earlier calls, and the outcomes of earlier actions;
-//    2. the frame's messages into the world source, received then sent, in order;
+//    2. the frame's messages into the fed session, received then sent, in order;
 //    3. the frame's facts (game clock, selection, the player's place);
 //    4. its events: chat lines to the chat window, claimed commands to the chat bar;
 //    5. the host tick: plugin events, the plugins' Tick, the status files.
 //
 //  Once a frame, with no earlier ask still out, it asks the host whether the character's body still
-//  plays a motion it was given (game.player.animating) for the world source's cast gate; the answer
+//  plays a motion it was given (game.player.animating) for the plugins' cast gate; the answer
 //  is the next frame's.
 //
 //  Every request the plugins' actions become goes out as soon as it is made, as the
@@ -229,7 +229,7 @@ public sealed class MirrorLink : IMirrorPlugin, IRequestSink
 
     /// <summary>
     /// Asks the host whether the character's body still plays a motion it was given, unless an ask is still out; the
-    /// answer goes to the world source at the next frame (null where the host has no such read). Not counted as a
+    /// answer goes to the fed session at the next frame (null where the host has no such read). Not counted as a
     /// call: it is the sidecar's own reading, every frame.
     /// </summary>
     private void AskAnimating(FedSession fed)
@@ -484,7 +484,7 @@ public sealed class MirrorLink : IMirrorPlugin, IRequestSink
         return CastRefusals.Any(r => text.StartsWith(r, StringComparison.Ordinal));
     }
 
-    private static bool TakesBusy(WorldRequest r) => r.Op is "Use" or "UseOn" or "Cast";
+    private static bool TakesBusy(WorldRequest r) => r.Op is "Use" or "UseOn" or "Cast" or "VendorBuy" or "VendorSell";
 
     /// <summary>The host's own refusals, its queue's and the world's: nothing went to the server, so no use-done will come.</summary>
     private static bool NeverSent(string reason)

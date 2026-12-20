@@ -103,7 +103,7 @@ if (-not $api -or -not $serves) { Fail 'Plugin API' "can't read Rynth $core's pl
 $api = [int]$api.Matches[0].Groups[1].Value; $serves = [int]$serves.Matches[0].Groups[1].Value
 Write-Host "  Rynth $core's plugin API is $api; the bridge serves up to $serves"
 if ($api -gt $serves) {
-    Fail 'Plugin API' "Rynth $core's plugin API is $api, newer than the $serves the bridge serves: its plugins would not load. The host's table needs the new version's entries (a patch), and DerethBridge.HighestApi and patch 0026's limit moved to $api."
+    Fail 'Plugin API' "Rynth $core's plugin API is $api, newer than the $serves the bridge serves: its plugins would not load. RynthCore's headless host and the sidecar's table (bridge/sidecar/BridgeTable.cs) need the new version's entries, and DerethBridge.HighestApi moved to $api."
 }
 
 Step 'The faces'
@@ -136,6 +136,10 @@ Run 'dotnet' @('publish', (Join-Path $Here 'sidecar\rynth-sidecar.csproj'), '-c'
     '-nologo', '-nodeReuse:false', '--disable-build-servers') $Root
 # No game data, ever; and no debug symbols in the package.
 Get-ChildItem $sidecar -Recurse -File | Where-Object { $_.Extension -in '.dat', '.pdb', '.xml' } | Remove-Item -Force
+# The sidecar is 32-bit, and so must be the cimgui beside it (RynthCore.HostUi brings an x64 one; the sidecar's
+# project puts ImGui.NET's back).
+$pe = [IO.File]::ReadAllBytes((Join-Path $sidecar 'cimgui.dll'))
+if ([BitConverter]::ToUInt16($pe, [BitConverter]::ToInt32($pe, 0x3C) + 4) -ne 0x14C) { Fail 'Sidecar' "the sidecar's cimgui.dll is not 32-bit" }
 
 Step 'The launcher, i686'
 $env:CARGO_TARGET_DIR = Join-Path $Build 'launcher-target'

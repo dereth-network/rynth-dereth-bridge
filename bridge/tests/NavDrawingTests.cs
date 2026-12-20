@@ -1,7 +1,7 @@
 // RynthAi's Nav3D slots in the sidecar (Nav3DClear, Nav3DAddLine, Nav3DAddRing, Nav3DAddRingEx, Nav3DAddTriangle),
-// called through the stand-in RynthAi (bridge/tests/fakeai) on its tick as RynthAi makes them: the headless host
-// keeps one frame for the plugins, cleared before their tick and committed after it, and the sidecar carries the
-// committed frame to the host as the contract's batch of world drawing (overlay.batch), when it changed.
+// called through the stand-in RynthAi (bridge/tests/fakeai) on its tick as RynthAi makes them: RynthCore's host
+// keeps one frame for the plugins, cleared before their tick, and the sidecar commits it after their tick and carries
+// it to the host as the contract's batch of world drawing (overlay.batch), when it changed.
 
 using System.Runtime.InteropServices;
 using RemotePlugin.Sdk;
@@ -18,7 +18,7 @@ public class NavDrawingTests
         var fx = new Fixture().FeedAll();
         var logged = new List<string>();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = logged.Add };
-        var plugins = new PluginHost(ctx);
+        var plugins = BridgeTable.Host(ctx, fx.Fed, out _);
         string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
         File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
         Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));
@@ -44,16 +44,14 @@ public class NavDrawingTests
         void Frame()
         {
             plugins.Tick();
-            drawing.Send(ctx.Drawing);
+            drawing.Send(ctx);
         }
 
         Remote("draw");
         Assert.Contains("[Plugin] fakeai: nav3d True True True", logged);
         Frame();
-        DrawnFrame f = ctx.Drawing.Ready;
-        Assert.Equal((1, 2, 1), (f.Lines.Count, f.Rings.Count, f.Triangles.Count));
-        Assert.Equal(WorldDrawing.DefaultRingHeight, f.Rings[0].Height);
         var batch = Assert.Single(sent);
+        Assert.Equal((1, 2, 1), (batch["lines"].AsList().Count, batch["rings"].AsList().Count, batch["triangles"].AsList().Count));
 
         // The engine's D3D order (X east, Y up, Z north) as the landblock's x, y and z; a thickness either side
         // as a whole width; a line's low wall; the colours as they are.

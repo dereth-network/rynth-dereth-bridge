@@ -1,6 +1,6 @@
 // RynthAi's screen slots in the sidecar (GetViewportSize, WorldToScreen, GetRadarRect), called through the stand-in
 // RynthAi (bridge/tests/fakeai) as RynthAi makes them: read from the frame facts a host that draws a window fills
-// (its size, the camera, the radar), which the sidecar's link reads into the world source's window.
+// (its size, the camera, the radar), which the sidecar's link reads into the fed session's window.
 
 using System.Runtime.InteropServices;
 using RemotePlugin.Sdk;
@@ -30,7 +30,7 @@ public class ScreenTests
     private static PluginValue Radar => PluginValue.Map(("x", PluginValue.From(650L)), ("y", PluginValue.From(20L)),
         ("width", PluginValue.From(120L)), ("height", PluginValue.From(120L)));
 
-    /// <summary>The window, the camera and the radar a frame's facts tell are read into the world source's window.</summary>
+    /// <summary>The window, the camera and the radar a frame's facts tell are read into the fed session's window.</summary>
     [Fact]
     public void A_hosts_window_camera_and_radar_are_read_from_the_frame_facts()
     {
@@ -59,7 +59,7 @@ public class ScreenTests
         var fx = new Fixture().FeedAll();
         var logged = new List<string>();
         var ctx = new HostContext(fx.Fed, "rynthbot", null, null) { LogSink = logged.Add };
-        var plugins = new PluginHost(ctx);
+        var plugins = BridgeTable.Host(ctx, fx.Fed, out _);
         string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
         File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), Path.Combine(dir, "fakeai.dll"));
         Assert.True(plugins.Load(Path.Combine(dir, "fakeai.dll")));

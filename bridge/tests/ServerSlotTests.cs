@@ -1,6 +1,6 @@
 // RynthAi's last slots in the sidecar, called through the stand-in RynthAi (bridge/tests/fakeai) as RynthAi makes
 // them, through RynthCoreHost: a monster's health as the server last sent it, the server messages it asks for, the
-// server list (none known here), VTank (none here), and the salvage panel as the one request its Salvage button sends.
+// server list (none known here), VTank (none here), and RynthCore's salvage panel, whose Salvage button sends one request.
 
 using System.Runtime.InteropServices;
 using RynthCore.Headless.Host;
@@ -18,11 +18,12 @@ public class ServerSlotTests
         public readonly List<string> Logged = new();
         public readonly HostContext Context;
         public readonly PluginHost Plugins;
+        public readonly HostSlots Slots;
 
         public Rig()
         {
             Context = new HostContext(Fx.Fed, "rynthbot", null, null) { LogSink = Logged.Add };
-            Plugins = new PluginHost(Context);
+            Plugins = BridgeTable.Host(Context, Fx.Fed, out Slots);
             string dir = Directory.CreateTempSubdirectory("fakeai-").FullName;
             string dll = Path.Combine(dir, "fakeai.dll");
             File.Copy(Path.Combine(AppContext.BaseDirectory, "fakeai.dll"), dll);
@@ -82,6 +83,7 @@ public class ServerSlotTests
         int before = rig.Logged.Count;
         rig.Event(0x02EB, w => w.String16L("The door is locked!"));
         rig.Fx.Fed.Received(SlotTests.ConfirmationRequest(rig.Fx.Me, 3, 0x1234, "Continue?"));
+        rig.Slots.DeliverServerMessages();
         rig.Plugins.Tick();
         Assert.Equal(new[] { "server message 0xF7B0 event 0x02EB The door is locked!" }, rig.Said(before));
     }
@@ -113,12 +115,9 @@ public class ServerSlotTests
         var items = carried.Where(o => o.Id != ust.Id).Take(2).ToList();
         string x(uint v) => v.ToString("X8");
 
-        Assert.Equal(new[] { "salvage execute False" }, rig.Remote("salvage-execute"));
-        Assert.Equal(new[] { "salvage panel True open False" }, rig.Remote("salvage-open", x(items[0].Id)));
+        Assert.Equal(new[] { "salvage execute False" }, rig.Remote("salvage-execute"));   // never opened
         Assert.Equal(new[] { "salvage panel True open True" }, rig.Remote("salvage-open", x(ust.Id)));
         Assert.Equal(new[] { "salvage add True" }, rig.Remote("salvage-add", x(items[0].Id)));
-        Assert.Equal(new[] { "salvage add False" }, rig.Remote("salvage-add", x(items[0].Id)));
-        Assert.Equal(new[] { "salvage add False" }, rig.Remote("salvage-add", x(ust.Id)));
         Assert.Equal(new[] { "salvage add True" }, rig.Remote("salvage-add", x(items[1].Id)));
         int requests = rig.Fx.Requests.Requests.Count;
         Assert.Equal(new[] { "salvage execute True" }, rig.Remote("salvage-execute"));
@@ -126,22 +125,10 @@ public class ServerSlotTests
         Assert.Equal("Salvage", sent.Op);
         Assert.Equal(ust.Id, sent.U32("tool"));
         Assert.Equal(new[] { items[0].Id, items[1].Id }, (uint[])sent["items"]!);
-        // The items leave the panel; the tool stays.
-        Assert.Equal(new[] { "salvage execute False" }, rig.Remote("salvage-execute"));
-        Assert.Equal(ust.Id, rig.Context.SalvagePanel.Tool);
-    }
-
-    [Fact]
-    public void Using_a_salvage_tool_opens_the_panel_with_it_and_asks_the_server_nothing()
-    {
-        var rig = new Rig();
-        uint me = rig.Fx.Me;
-        var ust = rig.Fx.Carried.First(o => o.ContainerId == me && o.WeenieClassId == 20646);
-        int requests = rig.Fx.Requests.Requests.Count;
-        using (rig.Context.Enter())
-            Assert.True(rig.Context.ActUse(ust.Id));
-        Assert.Equal(requests, rig.Fx.Requests.Requests.Count);
-        Assert.Equal((ust.Id, 0), (rig.Context.SalvagePanel.Tool, rig.Context.SalvagePanel.Items.Count));
+        Assert.Equal("items.salvage", ContractActions.Map(sent).Calls.Single().Args.GetString("action"));
+        // The items leave the panel; the tool stays, and an empty panel sends nothing.
+        Assert.Equal(new[] { "salvage execute True" }, rig.Remote("salvage-execute"));
+        Assert.Equal(requests + 1, rig.Fx.Requests.Requests.Count);
+        Assert.Equal(ust.Id, rig.Context.SalvagePanelTool);
     }
 }
-

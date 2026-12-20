@@ -105,21 +105,22 @@ public sealed partial class PluginWindows : IDisposable
     }
 
     /// <summary>The plugins that draw, once they are loaded; with faces, the player's pose they read.</summary>
-    public void Attach(PluginHost plugins, Func<Pose?>? pose = null)
+    public void Attach(PluginHost plugins, Func<Pose?>? pose = null, HostSlots? slots = null)
     {
         _plugins = plugins;
         if (!_faces) return;
         FacesHost.Plugins = () => plugins.Plugins.Where(p => p.Initialized && !p.Failed)
             .Select(p => new PluginExports(p.Name, p.Exports)).ToList();
         FacesHost.PlayerPose = pose;
-        var objects = new HostObjects(plugins.Context);
+        var objects = new HostObjects(plugins.Context, slots);
         FacesHost.Objects = objects;
         FacesHost.Items = objects;
         FacesHost.Training = objects;
         // RynthCore's /rc commands open and close the faces, typed or invoked by a plugin, answered in chat.
-        plugins.Context.HostCommands = line =>
-            FacesHost.HandleCommand(line, (text, ok) => plugins.Context.Session.Print(text, ok ? 1 : 0x1A));
-        FacesHost.Print = (text, color) => plugins.Context.Session.Print(text, color);
+        // The host asks after the plugins have had the line; the faces print their own answer.
+        plugins.Context.EngineCommand = line =>
+            FacesHost.HandleCommand(line, (text, ok) => plugins.Context.Session.ShowChat(text, ok ? 1 : 0x1A)) ? "" : null;
+        FacesHost.Print = (text, color) => plugins.Context.Session.ShowChat(text, color);
     }
 
     private void Call(string op, PluginValue args)

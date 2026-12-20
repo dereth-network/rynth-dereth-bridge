@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using ImGuiNET;
 using RynthCore.Faces;
 using RynthCore.Headless.Host;
+using RynthCore.PluginSdk;
 
 namespace RynthSidecar;
 
@@ -223,30 +224,30 @@ public sealed partial class PluginWindows
 
     /// <summary>
     /// Before the plugins load: the ImGui context they draw into and the API table's entries this host answers (the
-    /// panel entries always; the faces' drawers, icons, theme and fonts while the faces are on).
+    /// panel entries always; the faces' drawers, icons, theme and fonts and the script windows while the faces are
+    /// on). RynthCore's own answers for those draw with its own panels' code, which isn't here: without the faces
+    /// the entry is left empty, as the engine leaves one it has no answer for.
     /// </summary>
-    public void Fill(PluginHost plugins)
+    public unsafe void Fill(BridgeTable table, PluginHost plugins)
     {
-        // The host whose calling plugin the script-window entries answer, from its first load on.
+        // The host whose plugins the windows draw, from its first load on.
         _plugins ??= plugins;
         plugins.ImGuiContext = Context;
-        plugins.RenderSettingsDrawer = SettingsDrawer;
-        plugins.GetIconTexture = IconTexture;
-        plugins.SetPanelOpen = PanelOpen;
-        plugins.GetUiColor = UiColor;
-        plugins.GetUiFont = UiFont;
-        plugins.PanelTextSize = TextSizeSlot;
-        plugins.PanelScale = ScaleSlot;
-        plugins.PanelDragWithLastItem = DragSlot;
-        plugins.SetPanelPopOut = PopOutSlot;
-        plugins.DropTarget = DropSlot;
+        RynthCoreApiNative* api = table.Api;
+        api->RenderSettingsDrawerFn = SettingsDrawer;
+        api->GetIconTextureFn = IconTexture;
+        api->SetPanelOpenFn = PanelOpen;
+        api->GetUiColorFn = UiColor;
+        api->GetUiFontFn = UiFont;
+        api->PanelTextSizeFn = TextSizeSlot;
+        api->PanelScaleFn = ScaleSlot;
+        api->PanelDragWithLastItemFn = DragSlot;
+        api->SetPanelPopOutFn = PopOutSlot;
+        api->DropTargetFn = DropSlot;
         // Script windows (v71) are the engine's, drawn here only with the faces.
-        if (_faces)
-        {
-            plugins.UiSubmit = UiSubmitSlot;
-            plugins.UiPollEvents = UiPollEventsSlot;
-            plugins.UiGetInfo = UiGetInfoSlot;
-        }
+        api->UiSubmitFn = _faces ? UiSubmitSlot : IntPtr.Zero;
+        api->UiPollEventsFn = _faces ? UiPollEventsSlot : IntPtr.Zero;
+        api->UiGetInfoFn = _faces ? UiGetInfoSlot : IntPtr.Zero;
     }
 
     private static unsafe string? ReadKey(byte* key)
@@ -323,7 +324,7 @@ public sealed partial class PluginWindows
     public unsafe IntPtr UiGetInfoSlot => (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, int>)&UiGetInfo;
 
     /// <summary>The plugin calling now, as the engine finds a script window's owner; null outside a plugin's call.</summary>
-    private static string? Caller() => _live?._plugins?.Calling;
+    private static string? Caller() => PluginCalls.Calling;
 
     /// <summary>The calling plugin's whole window set: 0, or -1 malformed, -2 not called from a plugin's own call, -3
     /// over a limit, -4 an unsupported format, as the engine answers.</summary>

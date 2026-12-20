@@ -3,7 +3,7 @@
 Compatibility/InventoryAttributeFilter.cs	527	a96af89b804d
 Compatibility/InventoryFilterFacts.cs	114	3c13cc50aef2
 Compatibility/InventoryModel.Batch.cs	259	5d1c2f9300f3
-Compatibility/InventoryModel.cs	1271	d37856f4eaee
+Compatibility/InventoryModel.cs	1286	b63417a3e57b
 Compatibility/PlayerPicks.cs	125	c240003fa31e
 Compatibility/VendorBuyMath.cs	74	8f093c7f0075
 ImGui/CodeEditor.cs	296	06569a733a94
@@ -19,9 +19,9 @@ ImGui/MonsterHud/MonsterHudSettingsUi.cs	404	b3ffe3505321
 ImGui/MonsterHud/PortalSpellTable.cs	426	72f7ce1643bb
 ImGui/PanelSnap.cs	342	1d312a55d357
 ImGui/Panels/ChatFace.cs	740	21caf915a21e
-ImGui/Panels/ChatFiltersFace.cs	679	c2be4e71291a
+ImGui/Panels/ChatFiltersFace.cs	679	f8b8fb1af42e
 ImGui/Panels/ChatMinimalTop.cs	71	05de4190f292
-ImGui/Panels/ChatView.cs	1543	ed60cbc66b70
+ImGui/Panels/ChatView.cs	1578	0e643404f0f1
 ImGui/Panels/ChatWindowFace.cs	300	b8c81fb51086
 ImGui/Panels/CircleClip.cs	124	e62a893a0f30
 ImGui/Panels/Classic/ClassicBuffsTab.cs	548	974fb883d5de
@@ -46,7 +46,7 @@ ImGui/Panels/DungeonMapFace.cs	1314	47ba340fc9c1	rewritten
 ImGui/Panels/FaceKit.cs	425	409bd1da188f
 ImGui/Panels/HotkeysSettingsUi.cs	461	06614cbc2bc0
 ImGui/Panels/InventoryFace.AttrFilter.cs	403	1330952683b1
-ImGui/Panels/InventoryFace.Classic.cs	1166	b897118439dd	rewritten
+ImGui/Panels/InventoryFace.Classic.cs	1169	9e0e6742f56e	rewritten
 ImGui/Panels/InventoryFace.MultiSelect.cs	373	0af4d61afe3c
 ImGui/Panels/InventoryFace.VendorBuy.cs	209	e9e729ad01e0
 ImGui/Panels/InventoryFace.cs	1527	1b110a57d9ba
@@ -65,7 +65,7 @@ ImGui/Panels/MetaFace.RuleWindow.cs	92	a3de91162cb6
 ImGui/Panels/MetaFace.Schedule.cs	457	b0b6fa541744
 ImGui/Panels/MetaFace.cs	1110	5f277a62de2f
 ImGui/Panels/MiniMapFace.cs	72	ccaad8089242
-ImGui/Panels/NavFace.cs	2244	840bb62c37fe
+ImGui/Panels/NavFace.cs	2244	de11725d42ae
 ImGui/Panels/OracleSkillsEmbed.cs	120	e16070a58deb
 ImGui/Panels/QuickSettingsDrawer.cs	259	020c634cd96e
 ImGui/Panels/RadarDrag.cs	37	02628f312ca2
@@ -82,18 +82,20 @@ ImGui/Panels/ScriptWindowFace.cs	117	a4777057c2f6
 ImGui/Panels/SenseFace.cs	910	9d298d8cd149
 ImGui/Panels/SettingsDrawerBodies.cs	150	fdb4e7f00ffc
 ImGui/Panels/SettingsFace.cs	484	230fdf7ca30c
-ImGui/Panels/SettingsRows.cs	710	4e2324f3318e
+ImGui/Panels/SettingsRows.cs	708	9feb8df9d1ec
 ImGui/Panels/ShownLatch.cs	62	a77e1314c4cb
 ImGui/Panels/SkillsData.cs	209	8e5579e04f6b
 ImGui/Panels/SkillsFace.Progression.cs	863	9cd67e47a6be	rewritten
 ImGui/Panels/SkillsFace.cs	1606	783998453dd3
 ImGui/Panels/SkillsRouting.cs	84	19d97774f922
 ImGui/Panels/SpellBarFace.cs	275	bc52ce0a7e65
-ImGui/Panels/WorldMapFace.cs	350	b8fd0d45141c
+ImGui/Panels/TrackerFace.cs	439	c2ed17557a86
+ImGui/Panels/WorldMapFace.cs	374	f48ca8a0afe0
 ImGui/Panels/WorldMapMaps.cs	110	4c76a523b88a
 ImGui/Panels/WorldMapSettings.cs	143	7922d3f2c406	rewritten
-ImGui/Panels/WorldMapTileDrawer.cs	152	560c35518239
-ImGui/Panels/WorldMapView.cs	857	5bdb68111de5
+ImGui/Panels/WorldMapTileDrawer.cs	157	f46c53238cfd
+ImGui/Panels/WorldMapView.AiRoute.cs	258	2970214af040
+ImGui/Panels/WorldMapView.cs	894	f67da19dd0ba
 ImGui/PhosphorIcons.cs	218	6e9355df9fad
 ImGui/RetailSprites.cs	269	36a35a78f2c0
 ImGui/RynthTheme.cs	666	9204131bb064	rewritten
@@ -103,15 +105,16 @@ ImGui/ScriptWindowReplay.cs	846	f76dc3a802d9
 ImGui/ThemeSchemes.cs	230	06c5d4ed7de3
 ImGui/UiCostModel.cs	649	6fc710105e08
 ImGui/UiDropTargets.cs	160	af3a005893b6	rewritten
-ImGui/WorldMapTiles.cs	318	f17ee7c0b65e
+ImGui/WorldMapTiles.cs	333	20079c063c7c
 ImGui/WorldMapVectors.cs	82	964b4a4abac5
-UI/BarLayout.cs	109	ab81be9e39e9
+UI/BarLayout.cs	144	4be6cc5b743e
 UI/Data/ArrowTarget.cs	100	46fc2242f127
 UI/Data/CharactersData.cs	321	36c4a6a05e6f
 UI/Data/CharactersModel.cs	308	a654370ed367
+UI/Data/ChatClickOff.cs	24	26427432ca1a
 UI/Data/ChatCompact.cs	240	83bdd73f81d1
-UI/Data/ChatCoords.cs	108	78ec38538685
-UI/Data/ChatData.cs	1753	a5ed9de8fbdd	rewritten
+UI/Data/ChatCoords.cs	114	2e39d0ee3902
+UI/Data/ChatData.cs	1764	b6eadd5503b8	rewritten
 UI/Data/ChatFilterPresets.cs	294	be50e916e3f4
 UI/Data/ChatHistory.cs	160	c4111d3881df
 UI/Data/ChatInputLine.cs	165	ddc09dffc53e
@@ -126,6 +129,7 @@ UI/Data/ChatRouting.cs	592	9b7279a518e6
 UI/Data/ChatRuleMatching.cs	143	7476fd0331a5
 UI/Data/ChatSettingsDto.cs	112	10a3734cdc3a
 UI/Data/ChatSettingsMerge.cs	73	0f504bde0f20
+UI/Data/ChatTellTarget.cs	111	8648ade46bc3
 UI/Data/ChatTextSelection.cs	141	ad9fc482fb5f
 UI/Data/ChatWindows.cs	152	846b8e51e6c6
 UI/Data/DamageData.cs	854	4b461cee37e0
@@ -135,7 +139,7 @@ UI/Data/DungeonMapMath.cs	179	734cb7281b57
 UI/Data/EnlRowConverters.cs	167	81dcfe7078d6
 UI/Data/IltData.cs	111	4fd4986722c1
 UI/Data/ItemHudModel.cs	313	9d408b7d9996
-UI/Data/ItemHudStore.cs	168	18bf5b73e02f	rewritten
+UI/Data/ItemHudStore.cs	171	e504b0ea9a52	rewritten
 UI/Data/ItemSpellText.cs	64	f2fcd48b84d8
 UI/Data/ItemToolData.cs	124	b8f9ff0cd9ae
 UI/Data/ItemsData.cs	134	9fa01c80ca06
@@ -154,7 +158,7 @@ UI/Data/MobLocationData.cs	289	e333bcee53e1
 UI/Data/MobLocationSource.cs	106	08d18e267715
 UI/Data/NavData.cs	261	24c6ed1ef056
 UI/Data/NavmeshView.cs	110	73df76d1d07d
-UI/Data/PanelSources.cs	144	0057993c7ef0
+UI/Data/PanelSources.cs	34	065c0c7ded3a
 UI/Data/PluginExportBinder.cs	48	4113ca998b4f
 UI/Data/ProgressionData.cs	321	1f0dadf43b5c
 UI/Data/RadarData.cs	188	9da734a99586
@@ -166,12 +170,16 @@ UI/Data/RynthSortData.cs	95	db3e2330ed9c
 UI/Data/SearchPick.cs	91	f126be0517a3
 UI/Data/SenseData.cs	691	65a2f3d27c67	rewritten
 UI/Data/SenseModel.cs	590	fddde9cc992e
-UI/Data/SettingsData.cs	2262	8570eb0a48a9	rewritten
+UI/Data/SettingsData.cs	686	05bda7a93782
+UI/Data/SettingsSchema.cs	1631	d4c796f445dc
 UI/Data/SettingsSearch.cs	171	12191d71a83c
 UI/Data/SharedFileWatch.cs	57	1e594db9f6e3
 UI/Data/SpellBarModel.cs	154	1655ee92942a
+UI/Data/TrackerSource.cs	132	a8c149b0d78e
 UI/Data/UiDataHub.cs	152	17b3948e240d
 UI/Data/UiSource.cs	125	761afab90423
+UI/Data/WeaponSpecialsText.cs	77	c7f40378102a
+UI/InterfaceTextSize.cs	65	7d867552493c
 UI/InventoryTitleLayout.cs	266	71a5932782c6
 UI/LootAutoSave.cs	36	6a85125a8b2f
 UI/LootPatternText.cs	175	2e7e0ae72c41
@@ -180,9 +188,11 @@ UI/PanelColumnStore.cs	67	c176dc429c6c	rewritten
 UI/PanelDrawScale.cs	164	f456765d349a	rewritten
 UI/PanelFaceStore.cs	120	32ee664f2951	rewritten
 UI/PanelSnapMath.cs	250	9a75f31e003e
-UI/PanelStateStore.cs	496	46b4af1cbbe9	rewritten
+UI/PanelStateStore.cs	510	0e96433e5792	rewritten
 UI/PanelTextScale.cs	214	07c3f3d968ab	rewritten
+UI/Panels/ItemsPanel.Data.cs	71	d2d6677caa7f
 UI/Panels/MarkerStyleSettings.cs	114	3525598eec9d
+UI/Panels/MonstersPanel.Data.cs	140	410d779eee77
 UI/Panels/RadarSettingsStore.cs	338	3ed97f041ebe	rewritten
 UI/Panels/RynthChatPresets.cs	361	5cd57c90efa5
 UI/QuickSettings.cs	240	b6d6c1345364	rewritten

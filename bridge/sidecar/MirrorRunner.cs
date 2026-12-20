@@ -51,24 +51,28 @@ public static class MirrorRunner
         SpellTable? spells = ac != null ? SpellTable.Load(ac, out _) : null;
 
         MirrorLink? link = null;
-        var fed = new FedSession(() => clock.ElapsedMilliseconds, new ForwardSink(r => link!.Request(r)));
+        Trainer? trainer = null;
+        Action<string>? note = null;
+        // Each request goes to the host as the contract's calls; a raise or a train goes through the trainer, which
+        // the contract raises a rank at a time.
+        var fed = new FedSession(() => clock.ElapsedMilliseconds, new ForwardSink(r =>
+        {
+            bool? sent = trainer!.Take(r);
+            if (sent == false) note?.Invoke($"[trainer] {r} not sent: one is under way, or no player's gesture is behind it");
+            if (sent == null) link!.Request(r);
+        }));
         link = new MirrorLink(fed, cfg.Claims);
-        // The open vendor for the plugins' vendor slots (and the faces'), through the contract.
-        var vendors = VendorDesk.Over(link, fed);
+        // The open vendor for the faces' buy box, through the contract.
+        var vendors = VendorDesk.Over(link);
         // What the plugins draw in the world, to the host as its batch of world drawing.
         var drawing = new NavDrawing(link.CallThen);
-        fed.Vendors = vendors;
         // The faces' side of the contract (the vendor, the game's pages and the drags), and the plugins' AcPanel.
         var contract = new HostContract(link, vendors, () => clock.ElapsedMilliseconds);
-        fed.Panels = contract;
-        fed.Camera = contract;
-        fed.Light = contract;
-        var trainer = new Trainer((a, args, done) => link.ActThen(a, args, done), () => contract.Activated);
+        trainer = new Trainer((a, args, done) => link.ActThen(a, args, done), () => contract.Activated);
         // The game's shortcut bar and the player's keys by action, for the table's five entries (toolbar, bindings).
         var keys = ShortcutsAndKeys.Over(link, () => contract.Activated, () => clock.ElapsedMilliseconds);
-        keys.Tell = (text, ok) => fed.Print(text, ok ? 1 : 2);
+        keys.Tell = (text, ok) => fed.ShowChat(text, ok ? 1 : 2);
         link.OtherEvent += keys.OnEvent;
-        fed.Trainer = trainer;
         link.OtherEvent += vendors.OnEvent;
         // The faces' settings files go to the sidecar's own folder, never a RynthCore install's.
         // The retail pictures and the skill tables come from the same dats as the host's (a folder already in the
@@ -84,8 +88,17 @@ public static class MirrorRunner
         using PluginWindows? windows = cfg.Draw
             ? new PluginWindows((op, a) => link.Host?.Call(op, a), cfg.Windows.Select(PluginWindows.Parse), cfg.Faces, cfg.OpenFaces)
             : null;
-        using var rig = new HostRig(cfg, fed, geo, spells, () => clock.ElapsedMilliseconds, windows, ac, keys.Fill);
-        vendors.TellPlugins(rig.Context.Events);
+        // RynthCore's host prices raises and trains from the dats it finds, the process's folder among them: the
+        // run's own, as the faces' and the spells'.
+        if (ac != null) Environment.CurrentDirectory = ac;
+        using var rig = new HostRig(cfg, fed, geo, spells, () => clock.ElapsedMilliseconds, windows, ac, keys.Fill, slots =>
+        {
+            slots.Panels = contract;
+            slots.Camera = contract;
+            slots.Light = contract;
+            slots.Trainer = trainer;
+        });
+        note = rig.Note;
         link.Log = rig.Note;
         keys.Log = rig.Note;
         trainer.Log = rig.Note;
@@ -93,7 +106,7 @@ public static class MirrorRunner
         if (windows != null)
         {
             windows.Log = rig.Note;
-            if (rig.Plugins != null) windows.Attach(rig.Plugins, () => PluginWindows.PoseOf(fed.World.PlayerObject?.Position));
+            if (rig.Plugins != null) windows.Attach(rig.Plugins, () => PluginWindows.PoseOf(fed.World.PlayerObject?.Position), rig.Slots);
         }
         double? lastFrame = null;
         using StreamWriter? trace = cfg.Trace.Length > 0 ? new StreamWriter(cfg.Trace) { AutoFlush = true } : null;
@@ -115,7 +128,7 @@ public static class MirrorRunner
         RemotePluginConnection? connection = null;
         if (windows?.FacesOn == true) RynthCore.Faces.FacesHost.Contract = contract;
         // The Spell Bar face's spell bars and casts: the host's spell bars, and the plugins' cast slot.
-        var casting = new SpellCasting(link.CallThen, rig.Context, () => clock.ElapsedMilliseconds);
+        var casting = new SpellCasting(link.CallThen, rig.Context, rig.Slots, () => clock.ElapsedMilliseconds);
         if (windows?.FacesOn == true) RynthCore.Faces.FacesHost.Casting = casting;
         if (windows != null)
         {
@@ -157,7 +170,7 @@ public static class MirrorRunner
                 rig.Tick();
             }
             stall.Stage($"frame {frame.N}: world drawing");
-            drawing.Send(rig.Context.Drawing);
+            drawing.Send(rig.Context);
             if (windows != null)
             {
                 // After the plugins' tick: what the player did on the windows, then the windows.
@@ -177,7 +190,7 @@ public static class MirrorRunner
             {
                 toldNoWorld = true;
                 rig.Say("joined a character already in the world, and the client sent no snapshot of it: the plugins wait for a log-in");
-                fed.Print("Rynth started after this character entered the world and couldn't see it arrive. Log out to the character screen and back in, and Rynth starts.", 1);
+                fed.ShowChat("Rynth started after this character entered the world and couldn't see it arrive. Log out to the character screen and back in, and Rynth starts.", 1);
             }
             stall.Done(frame.N);
             if (rig.Finished && (!cfg.QuitHost || session.QuitOverdue)) connection?.Dispose();
@@ -221,7 +234,7 @@ public static class MirrorRunner
 
         string digest = WorldDump.Digest(fed.World);
         if (cfg.Dump.Length > 0) File.WriteAllBytes(cfg.Dump, WorldDump.Dump(fed.World, indented: true));
-        string summary = Summary(link, fed, end, digest, digestMs, rig.Context);
+        string summary = Summary(link, fed, end, digest, digestMs, rig.Slots);
         if (cfg.Summary.Length > 0) File.WriteAllText(cfg.Summary, summary);
         rig.Say(summary);
         return end.Kind is SessionEndKind.Bye or SessionEndKind.Closed ? 0 : 1;
@@ -249,7 +262,7 @@ public static class MirrorRunner
     }
 
     private static string Summary(MirrorLink link, FedSession fed, SessionEnd end, string digest, double digestMs,
-        HostContext host)
+        HostSlots? slots)
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"ended: {end.Kind} {end.Reason}");
@@ -264,7 +277,8 @@ public static class MirrorRunner
         sb.AppendLine($"actions completed: {link.Completed}; run lock asked for again after a movement ended: {link.RunLockRestored}; " +
                       $"key presses and releases with nothing to send: {link.KeyNoOps}; " +
                       $"\"Casting X\" lines of the sidecar's own casts kept from the plugins: {link.OwnCastLines}; " +
-                      $"casts dropped after waiting {HostContext.CastDeferMaxMs / 1000} s for the body's motion: {host.CastDeferDropCount}");
+                      $"casts dropped after waiting {HostSlots.CastDeferMaxMs / 1000} s for the body's motion: {slots?.CastDeferDropCount ?? 0}; " +
+                      $"lines the host's bridge had printed already: {fed.DerivedLinesDropped}");
         sb.AppendLine("actions failed, by request and reason:");
         foreach (var (k, v) in link.FailedCounts) sb.AppendLine($"  {k}\t{v}");
         sb.AppendLine("call errors:");

@@ -22,14 +22,16 @@ public sealed class SpellCasting : ISpellCasting
 
     private readonly Action<string, PluginValue, Action<CallResult>> _call;
     private readonly HostContext _ctx;
+    private readonly HostSlots? _slots;
     private readonly Func<long> _nowMs;
     private long _wantedAt = long.MinValue / 2, _askedAt = long.MinValue / 2;
     private bool _asking;
 
-    public SpellCasting(Action<string, PluginValue, Action<CallResult>> call, HostContext ctx, Func<long> nowMs)
+    public SpellCasting(Action<string, PluginValue, Action<CallResult>> call, HostContext ctx, HostSlots? slots, Func<long> nowMs)
     {
         _call = call;
         _ctx = ctx;
+        _slots = slots;
         _nowMs = nowMs;
     }
 
@@ -70,8 +72,8 @@ public sealed class SpellCasting : ISpellCasting
         if (spell == 0 || spell > int.MaxValue) return false;
         // Target 0 is the client's own spell bar's: oneself for a spell cast on oneself, else the selection.
         if (target == 0 && _ctx.Spells?.Get(spell) is not { SelfTargeted: true }) target = _ctx.SelectedId;
-        return _ctx.ActCast(target, (int)spell);
+        return _slots?.QueueCast(target, (int)spell) ?? _ctx.ActCast(target, (int)spell);
     }
 
-    public int CastBusy => _ctx.CastBusyState;
+    public int CastBusy => _slots?.CastBusy ?? _ctx.CastBusyState;
 }

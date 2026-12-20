@@ -1,6 +1,6 @@
 // ============================================================================
 //  rynth-sidecar - Trainer.cs
-//  The plugins' Raise and the Skills face's (the world source's ITrainer), through the plugin
+//  The plugins' Raise and the Skills face's (as RynthCore's host sends them, HostSlots), through the plugin
 //  contract: the contract raises one rank at a time (character.raise_attribute, raise_vital and
 //  raise_skill, each priced at that rank's cost), so a raise of n ranks is n of them,
 //  each sent once the one before it completed. Like the host's own, they run only with a
@@ -14,7 +14,7 @@ using RynthCore.Headless.Session;
 
 namespace RynthSidecar;
 
-public sealed class Trainer : ITrainer
+public sealed class Trainer
 {
     private readonly Action<string, PluginValue, Action<bool, string>> _act;
     private readonly Func<bool> _activated;
@@ -34,6 +34,20 @@ public sealed class Trainer : ITrainer
     }
 
     public bool InFlight => _left > 0;
+
+    /// <summary>A raise or train would be taken now: none under way, and a player's gesture live.</summary>
+    public bool Ready => !InFlight && _activated();
+
+    /// <summary>
+    /// A request RynthCore's host made that is the trainer's: a raise (its ranks) or a train. Null for any other
+    /// request; else whether it was taken.
+    /// </summary>
+    public bool? Take(WorldRequest r) => r.Op switch
+    {
+        "Raise" => Raise(r.U32("kind"), r.U32("stype"), r.U32("ranks")),
+        "TrainSkill" => Train(r.U32("skill")),
+        _ => null,
+    };
 
     public bool CanTrain => true;
 
