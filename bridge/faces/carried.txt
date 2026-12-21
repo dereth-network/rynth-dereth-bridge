@@ -25,9 +25,9 @@ ImGui/Panels/ChatView.cs	1578	0e643404f0f1
 ImGui/Panels/ChatWindowFace.cs	300	b8c81fb51086
 ImGui/Panels/CircleClip.cs	124	e62a893a0f30
 ImGui/Panels/Classic/ClassicBuffsTab.cs	548	974fb883d5de
-ImGui/Panels/Classic/ClassicConsumablesTab.cs	235	92f7df0d16c7
+ImGui/Panels/Classic/ClassicConsumablesTab.cs	237	635a7dbae347
 ImGui/Panels/Classic/ClassicDashboard.cs	486	32a970c4bf3a
-ImGui/Panels/Classic/ClassicGearTab.cs	221	d07fa4413375
+ImGui/Panels/Classic/ClassicGearTab.cs	223	14ae94ab06ee
 ImGui/Panels/Classic/ClassicKit.cs	524	9ab6154262ec
 ImGui/Panels/Classic/ClassicLootTab.cs	211	295819b5dd76
 ImGui/Panels/Classic/ClassicMetaEdits.cs	63	d394d30ed5cb
@@ -53,7 +53,7 @@ ImGui/Panels/InventoryFace.cs	1527	1b110a57d9ba
 ImGui/Panels/InventorySelection.cs	129	ef92353b7e62
 ImGui/Panels/ItemCountFace.cs	249	6ad07d486e3e
 ImGui/Panels/ItemToolFace.cs	243	10e5855d6428
-ImGui/Panels/ItemsFace.cs	390	956054ec9494
+ImGui/Panels/ItemsFace.cs	413	6c568654aa4e
 ImGui/Panels/LootAddDialog.cs	561	e4d6fcf49322
 ImGui/Panels/LootEditorFace.cs	1580	1e4430aeeebb
 ImGui/Panels/LuaFace.cs	602	761d829dccde
@@ -65,7 +65,7 @@ ImGui/Panels/MetaFace.RuleWindow.cs	92	a3de91162cb6
 ImGui/Panels/MetaFace.Schedule.cs	457	b0b6fa541744
 ImGui/Panels/MetaFace.cs	1110	5f277a62de2f
 ImGui/Panels/MiniMapFace.cs	72	ccaad8089242
-ImGui/Panels/NavFace.cs	2244	de11725d42ae
+ImGui/Panels/NavFace.cs	2294	7fbb729dd380
 ImGui/Panels/OracleSkillsEmbed.cs	120	e16070a58deb
 ImGui/Panels/QuickSettingsDrawer.cs	259	020c634cd96e
 ImGui/Panels/RadarDrag.cs	37	02628f312ca2
@@ -90,11 +90,11 @@ ImGui/Panels/SkillsFace.cs	1606	783998453dd3
 ImGui/Panels/SkillsRouting.cs	84	19d97774f922
 ImGui/Panels/SpellBarFace.cs	275	bc52ce0a7e65
 ImGui/Panels/TrackerFace.cs	439	c2ed17557a86
-ImGui/Panels/WorldMapFace.cs	374	f48ca8a0afe0
+ImGui/Panels/WorldMapFace.cs	374	49a9a946db47
 ImGui/Panels/WorldMapMaps.cs	110	4c76a523b88a
 ImGui/Panels/WorldMapSettings.cs	143	7922d3f2c406	rewritten
 ImGui/Panels/WorldMapTileDrawer.cs	157	f46c53238cfd
-ImGui/Panels/WorldMapView.AiRoute.cs	258	2970214af040
+ImGui/Panels/WorldMapView.AiRoute.cs	285	cea9a3e02e3e
 ImGui/Panels/WorldMapView.cs	894	f67da19dd0ba
 ImGui/PhosphorIcons.cs	218	6e9355df9fad
 ImGui/RetailSprites.cs	269	36a35a78f2c0
@@ -156,7 +156,7 @@ UI/Data/MetaRuleDto.cs	40	194959709fea
 UI/Data/MetaStateClock.cs	67	b00ed92e9110
 UI/Data/MobLocationData.cs	289	e333bcee53e1
 UI/Data/MobLocationSource.cs	106	08d18e267715
-UI/Data/NavData.cs	261	24c6ed1ef056
+UI/Data/NavData.cs	269	479c1501b4d0
 UI/Data/NavmeshView.cs	110	73df76d1d07d
 UI/Data/PanelSources.cs	34	065c0c7ded3a
 UI/Data/PluginExportBinder.cs	48	4113ca998b4f
@@ -170,14 +170,14 @@ UI/Data/RynthSortData.cs	95	db3e2330ed9c
 UI/Data/SearchPick.cs	91	f126be0517a3
 UI/Data/SenseData.cs	691	65a2f3d27c67	rewritten
 UI/Data/SenseModel.cs	590	fddde9cc992e
-UI/Data/SettingsData.cs	686	05bda7a93782
-UI/Data/SettingsSchema.cs	1631	d4c796f445dc
+UI/Data/SettingsData.cs	695	46bc15316845
+UI/Data/SettingsSchema.cs	1657	7c6e9448d475
 UI/Data/SettingsSearch.cs	171	12191d71a83c
 UI/Data/SharedFileWatch.cs	57	1e594db9f6e3
 UI/Data/SpellBarModel.cs	154	1655ee92942a
 UI/Data/TrackerSource.cs	132	a8c149b0d78e
 UI/Data/UiDataHub.cs	152	17b3948e240d
-UI/Data/UiSource.cs	125	761afab90423
+UI/Data/UiSource.cs	126	973fd535a06e
 UI/Data/WeaponSpecialsText.cs	77	c7f40378102a
 UI/InterfaceTextSize.cs	65	7d867552493c
 UI/InventoryTitleLayout.cs	266	71a5932782c6

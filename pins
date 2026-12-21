@@ -3,5 +3,5 @@
 # RynthSuite's is the newest of its releases at or before RynthCore's (scripts/rynth.sh pins).
 # The sources are fetched at build time (bridge/patches/apply.sh); nothing of Rynth's is kept here.
 # The release workflow builds each newer release with pins of its own and attaches them to the release.
-rynthcore = 2026.12.19.2
-rynthsuite = 2026.12.19.2
+rynthcore = 2026.12.21.2
+rynthsuite = 2026.12.21.2

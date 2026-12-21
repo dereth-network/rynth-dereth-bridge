@@ -1,8 +1,8 @@
 diff --git a/src/RynthCore.Headless/Host/HostApi.Objects.cs b/src/RynthCore.Headless/Host/HostApi.Objects.cs
-index 6c20746..c64dd54 100644
+index e50acaf..c636404 100644
 --- a/src/RynthCore.Headless/Host/HostApi.Objects.cs
 +++ b/src/RynthCore.Headless/Host/HostApi.Objects.cs
-@@ -523,7 +523,9 @@ internal static unsafe partial class HostApi
+@@ -522,7 +522,9 @@ internal static unsafe partial class HostApi
  
      /// <summary>
      /// v80: the player's main pack in server slot order (slotKind 0: ordinary items; 1: side packs
@@ -13,7 +13,7 @@ index 6c20746..c64dd54 100644
      /// </summary>
      [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
      private static int ObjGetContainerOrder(uint containerId, int slotKind, uint* ids, int maxIds)
-@@ -534,8 +536,17 @@ internal static unsafe partial class HostApi
+@@ -533,8 +535,17 @@ internal static unsafe partial class HostApi
              HostContext? c = Ctx;
              if (c == null) return -1;
              PlayerState p = c.World.Player;
@@ -34,10 +34,10 @@ index 6c20746..c64dd54 100644
              for (int i = 0; i < n; i++) ids[i] = order[i];
              return order.Count;
 diff --git a/src/RynthCore.Headless/World/WorldState.cs b/src/RynthCore.Headless/World/WorldState.cs
-index 86fc936..63f6432 100644
+index 6c9f25c..f10dc45 100644
 --- a/src/RynthCore.Headless/World/WorldState.cs
 +++ b/src/RynthCore.Headless/World/WorldState.cs
-@@ -35,6 +35,22 @@ public sealed class WorldState
+@@ -32,6 +32,22 @@ public sealed class WorldState
      /// <summary>The container the player last opened (ViewContents), 0 if none.</summary>
      public uint OpenContainer { get; internal set; }
  
@@ -60,16 +60,16 @@ index 86fc936..63f6432 100644
      public event Action<WorldObject>? ObjectCreated;
      public event Action<WorldObject>? ObjectUpdated;
      /// <summary>SetState changed an object's physics state (doors opening/closing, ...).</summary>
-@@ -118,7 +134,7 @@ public sealed class WorldState
-             case Opcode.ObjectDelete:
-                 if (WorldMessages.TryU32(b, out uint del) && _objects.Remove(del))
+@@ -124,7 +140,7 @@ public sealed class WorldState
+                 _aside.Remove(del);
+                 if (_objects.Remove(del))
                  {
 -                    Player.RemoveFromPack(del);
 +                    Unplace(del);
                      Player.Equipped.Remove(del);
                      ObjectDeleted?.Invoke(del);
                  }
-@@ -214,7 +230,7 @@ public sealed class WorldState
+@@ -222,7 +238,7 @@ public sealed class WorldState
                  if (WorldMessages.TryU32(b, out uint gone))
                  {
                      _objects.Remove(gone);
@@ -78,7 +78,7 @@ index 86fc936..63f6432 100644
                      Player.Equipped.Remove(gone);
                      ObjectDeleted?.Invoke(gone);
                  }
-@@ -297,15 +313,15 @@ public sealed class WorldState
+@@ -306,15 +322,15 @@ public sealed class WorldState
                      o.WieldedLocation = 0;
                      o.Position = null;
                      Player.Equipped.Remove(item);
@@ -97,7 +97,7 @@ index 86fc936..63f6432 100644
                      }
                      ObjectUpdated?.Invoke(o);
                  }
-@@ -318,7 +334,7 @@ public sealed class WorldState
+@@ -327,7 +343,7 @@ public sealed class WorldState
                      o.WielderId = Player.Id;
                      o.ContainerId = 0;
                      o.WieldedLocation = (uint)loc;
@@ -106,7 +106,7 @@ index 86fc936..63f6432 100644
                      Player.Equipped[wItem] = (uint)loc;
                      ObjectUpdated?.Invoke(o);
                  }
-@@ -329,7 +345,7 @@ public sealed class WorldState
+@@ -338,7 +354,7 @@ public sealed class WorldState
                  {
                      dObj.ContainerId = 0;
                      dObj.WielderId = 0;
@@ -115,7 +115,7 @@ index 86fc936..63f6432 100644
                      Player.Equipped.Remove(dropped);
                      ObjectUpdated?.Invoke(dObj);
                  }
-@@ -338,8 +354,15 @@ public sealed class WorldState
+@@ -347,8 +363,15 @@ public sealed class WorldState
              case WorldEvent.ViewContents:
                  if (r.U32(out uint vc) && r.ListCount(out int n, 8))
                  {
@@ -132,7 +132,15 @@ index 86fc936..63f6432 100644
                      OpenContainer = vc;
                      ContainerOpened?.Invoke(vc);
                  }
-@@ -568,7 +591,7 @@ public sealed class WorldState
+@@ -563,6 +586,7 @@ public sealed class WorldState
+                 if (IsHere(_objects[id].Position)) _near.Add(id);
+             }
+             _objects.Remove(id);
++            _containerOrders.Remove(id);
+             ObjectDeleted?.Invoke(id);
+         }
+         if (_aside.Count > AsideMax)
+@@ -626,7 +650,7 @@ public sealed class WorldState
      internal bool ForgetObject(uint id)
      {
          if (!_objects.Remove(id)) return false;
