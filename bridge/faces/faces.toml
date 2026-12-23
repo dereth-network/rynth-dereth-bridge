@@ -14,6 +14,9 @@ also = [
   "Compatibility/InventoryFilterFacts.cs",
   "Compatibility/VendorBuyMath.cs",
   "Compatibility/PlayerPicks.cs",
+  # How the faces save their settings files, and which chat lines are emotes: neither touches the client.
+  "AtomicFile.cs",
+  "Compatibility/ChatLineRoute.cs",
 ]
 
 # The hubs: every face's sources, the panel host, the frame controller, the pop-outs and both backends.

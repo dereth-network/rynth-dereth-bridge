@@ -34,7 +34,7 @@ index e50acaf..c636404 100644
              for (int i = 0; i < n; i++) ids[i] = order[i];
              return order.Count;
 diff --git a/src/RynthCore.Headless/World/WorldState.cs b/src/RynthCore.Headless/World/WorldState.cs
-index 6c9f25c..f10dc45 100644
+index fc58a7a..c4e2e1b 100644
 --- a/src/RynthCore.Headless/World/WorldState.cs
 +++ b/src/RynthCore.Headless/World/WorldState.cs
 @@ -32,6 +32,22 @@ public sealed class WorldState
@@ -129,10 +129,10 @@ index 6c9f25c..f10dc45 100644
 +                            listed.Add(cid);
 +                        }
 +                    if (vc != Player.Id) _containerOrders[vc] = listed;
-                     OpenContainer = vc;
-                     ContainerOpened?.Invoke(vc);
-                 }
-@@ -563,6 +586,7 @@ public sealed class WorldState
+                     // A pack inside the open container (a vault's packs: ACE sends each one's contents right after
+                     // the container's, and closes only the container) leaves the container the open one.
+                     if (OpenContainer == 0 || Get(vc)?.ContainerId != OpenContainer) OpenContainer = vc;
+@@ -565,6 +588,7 @@ public sealed class WorldState
                  if (IsHere(_objects[id].Position)) _near.Add(id);
              }
              _objects.Remove(id);
@@ -140,7 +140,7 @@ index 6c9f25c..f10dc45 100644
              ObjectDeleted?.Invoke(id);
          }
          if (_aside.Count > AsideMax)
-@@ -626,7 +650,7 @@ public sealed class WorldState
+@@ -628,7 +652,7 @@ public sealed class WorldState
      internal bool ForgetObject(uint id)
      {
          if (!_objects.Remove(id)) return false;
