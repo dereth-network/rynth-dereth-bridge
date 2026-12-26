@@ -231,6 +231,18 @@ namespace RynthCore.Engine.Compatibility
             return FacesHost.Objects?.TryGetInt(objectId, stype, out value) ?? false;
         }
 
+        public static bool TryGetObjectDoubleProperty(uint objectId, uint stype, out double value)
+        {
+            value = 0;
+            return FacesHost.Items?.TryGetDouble(objectId, stype, out value) ?? false;
+        }
+
+        public static bool TryGetObjectStringProperty(uint objectId, uint stype, out string value)
+        {
+            value = string.Empty;
+            return FacesHost.Items?.TryGetString(objectId, stype, out value) ?? false;
+        }
+
         public static bool TryGetObjectDataIdProperty(uint objectId, uint stype, out uint value)
         {
             value = 0;

@@ -5,7 +5,8 @@ Compatibility/ChatLineRoute.cs	67	22e1ec1e8e5b
 Compatibility/InventoryAttributeFilter.cs	527	a96af89b804d
 Compatibility/InventoryFilterFacts.cs	114	3c13cc50aef2
 Compatibility/InventoryModel.Batch.cs	259	5d1c2f9300f3
-Compatibility/InventoryModel.cs	1316	a7fcca2c21ab
+Compatibility/InventoryModel.WeaponSpecials.cs	37	5a42ae0d9943
+Compatibility/InventoryModel.cs	1452	f1f3ac79576f
 Compatibility/PlayerPicks.cs	125	c240003fa31e
 Compatibility/VendorBuyMath.cs	74	8f093c7f0075
 ImGui/CodeEditor.cs	296	06569a733a94
@@ -51,7 +52,7 @@ ImGui/Panels/InventoryFace.AttrFilter.cs	403	1330952683b1
 ImGui/Panels/InventoryFace.Classic.cs	1176	f0475405a73b	rewritten
 ImGui/Panels/InventoryFace.MultiSelect.cs	385	895c9624e02c
 ImGui/Panels/InventoryFace.VendorBuy.cs	210	04c1ce066b93
-ImGui/Panels/InventoryFace.cs	1725	7a8b390ccbed
+ImGui/Panels/InventoryFace.cs	1758	9df3d05062fd
 ImGui/Panels/InventorySelection.cs	129	ef92353b7e62
 ImGui/Panels/ItemCountFace.cs	249	6ad07d486e3e
 ImGui/Panels/ItemToolFace.cs	243	10e5855d6428
@@ -80,7 +81,7 @@ ImGui/Panels/RadarWheel.cs	39	81f858490d0e
 ImGui/Panels/RangesSlideOut.cs	514	0fc8004d0a15
 ImGui/Panels/RynthAiFace.Drawers.cs	285	3847b8603526
 ImGui/Panels/RynthNavArrowFace.cs	439	4ef41a9a5d93
-ImGui/Panels/RynthNavFace.cs	1352	625ec9f6134c
+ImGui/Panels/RynthNavFace.cs	1354	c0814aaadcf8
 ImGui/Panels/ScriptWindowFace.cs	117	a4777057c2f6
 ImGui/Panels/SenseFace.cs	912	fbca925ef20c
 ImGui/Panels/SettingsDrawerBodies.cs	150	fdb4e7f00ffc
@@ -176,8 +177,8 @@ UI/Data/RynthSortData.cs	95	db3e2330ed9c
 UI/Data/SearchPick.cs	91	f126be0517a3
 UI/Data/SenseData.cs	700	0d6614e5207c	rewritten
 UI/Data/SenseModel.cs	590	fddde9cc992e
-UI/Data/SettingsData.cs	705	e9e88a9e1ed1
-UI/Data/SettingsSchema.cs	1680	46f0adbf5357
+UI/Data/SettingsData.cs	705	0e24fcfb3cfd
+UI/Data/SettingsSchema.cs	1678	ee47ba865a26
 UI/Data/SettingsSearch.cs	171	12191d71a83c
 UI/Data/SharedFileWatch.cs	57	1e594db9f6e3
 UI/Data/SpellBarModel.cs	154	1655ee92942a

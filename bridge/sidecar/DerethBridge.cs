@@ -10,7 +10,7 @@
 //      loads (%APPDATA%\RynthCore\engine.json's PluginPaths), else RynthAi alone, with its
 //      Runtime\PluginShared;
 //    - the release: the API its PluginShared SDK declares. RynthCore's host reports the newest it
-//      serves (103 for 2026.12.19.2), which a plugin built for an older one takes too; a newer API is
+//      serves (105 for 2026.12.24.1), which a plugin built for an older one takes too; a newer API is
 //      refused, by name;
 //    - the plugins' data shared with the player's Rynth: RYNTHSUITE_DIR is the install's RynthSuite,
 //      so RynthAi's profiles, metas, navs and loot, the Lua scripts and the other plugins' folders are
@@ -45,7 +45,7 @@ namespace RynthSidecar;
 public static class DerethBridge
 {
     /// <summary>The API this host's table serves: RynthCore's headless host's (HostApi.ApiVersion), with the sidecar's entries.</summary>
-    public const uint HighestApi = 103;
+    public const uint HighestApi = 105;
 
     /// <summary>The plugins' own chat words, claimed so the client routes them here.</summary>
     private static readonly string[] Claims =

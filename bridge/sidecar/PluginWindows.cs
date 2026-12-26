@@ -276,6 +276,17 @@ public sealed partial class PluginWindows : IDisposable
         _faces ? (IntPtr)(delegate* unmanaged[Cdecl]<int, uint, IntPtr>)&GetIconTexture : IntPtr.Zero;
 
     /// <summary>
+    /// The plugin API's CreateTexture and ReleaseTexture (v104) for the plugin host's table: a picture of a plugin's own
+    /// (RynthAi's map), sent to the host as the faces' are. RynthCore's own keeps the pixels for its remote clients.
+    /// </summary>
+    public unsafe IntPtr MakeTextureSlot => (IntPtr)(delegate* unmanaged[Cdecl]<byte*, int, int, IntPtr>)&MakeTexture;
+    /// <inheritdoc cref="MakeTextureSlot"/>
+    public unsafe IntPtr DropTextureSlot => (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, void>)&DropTexture;
+
+    /// <summary>The most a plugin's picture may hold, as RynthCore's host has it.</summary>
+    public const int MaxPictureBytes = 16 * 1024 * 1024 - 13;
+
+    /// <summary>
     /// The plugin API's SetPanelOpen (v89) for the plugin host's table: a plugin's button that opens, closes or asks
     /// about a panel by its key reaches the windows the manifests ask for (by title) and, while the faces are on,
     /// the faces (RynthAi's dashboard's Settings, Monsters, Nav, Loot Editor, Meta).
@@ -326,6 +337,27 @@ public sealed partial class PluginWindows : IDisposable
     }
 
     [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    private static unsafe IntPtr MakeTexture(byte* rgba, int width, int height)
+    {
+        try
+        {
+            if (_live is not { } live || rgba == null || width <= 0 || height <= 0 || (long)width * height * 4 > MaxPictureBytes) return IntPtr.Zero;
+            IntPtr made = live._bridge.AddTexture(new ReadOnlySpan<byte>(rgba, width * height * 4), width, height);
+            live._pluginTextures.Add(made);
+            return made;
+        }
+        catch { return IntPtr.Zero; }
+    }
+
+    [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    private static void DropTexture(IntPtr texture)
+    {
+        // Only a picture a plugin made: never the font's or a face's.
+        try { if (_live is { } live && live._pluginTextures.Remove(texture)) live._bridge.RemoveTexture(texture); }
+        catch { }
+    }
+
+    [System.Runtime.InteropServices.UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     private static unsafe float RenderSettingsDrawer(byte* key, float width, float room, int flags)
     {
         try
@@ -337,6 +369,9 @@ public sealed partial class PluginWindows : IDisposable
         }
         catch { return -1f; }
     }
+
+    /// <summary>The pictures the plugins made and haven't let go.</summary>
+    private readonly HashSet<IntPtr> _pluginTextures = new();
 
     /// <summary>The faces' textures, sent to the host as the bridge sends its own.</summary>
     private sealed class BridgeTextures : ITextures

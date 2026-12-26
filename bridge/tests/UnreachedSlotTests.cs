@@ -46,11 +46,11 @@ public unsafe class UnreachedSlotTests
     }
 
     [Fact]
-    public void The_table_is_v103_and_the_sticky_arm_answers_yes_at_its_minimum_leaves_the_rest_and_stays()
+    public void The_sticky_arm_answers_yes_at_its_minimum_leaves_the_rest_and_stays()
     {
         var (fx, ctx) = Host();
         RynthCoreApiNative* api = Bridged(fx, ctx, out HostSlots slots);
-        Assert.Equal(103u, api->Version);
+        Assert.Equal(DerethBridge.HighestApi, api->Version);
         using var scope = ctx.Enter();
         var arm = (delegate* unmanaged[Cdecl]<uint, int, int, int>)Slot(api, "ArmConfirmationFn");
         var last = (delegate* unmanaged[Cdecl]<uint*, uint*, int*, int*, int*, int>)Slot(api, "GetLastConfirmationFn");

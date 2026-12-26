@@ -234,7 +234,7 @@ public sealed partial class PluginWindows
 
     /// <summary>
     /// Before the plugins load: the ImGui context they draw into and the API table's entries this host answers (the
-    /// panel entries always; the faces' drawers, icons, theme and fonts and the script windows while the faces are
+    /// panel entries and a plugin's own pictures always; the faces' drawers, icons, theme and fonts and the script windows while the faces are
     /// on). RynthCore's own answers for those draw with its own panels' code, which isn't here: without the faces
     /// the entry is left empty, as the engine leaves one it has no answer for.
     /// </summary>
@@ -246,6 +246,8 @@ public sealed partial class PluginWindows
         RynthCoreApiNative* api = table.Api;
         api->RenderSettingsDrawerFn = SettingsDrawer;
         api->GetIconTextureFn = IconTexture;
+        api->CreateTextureFn = MakeTextureSlot;
+        api->ReleaseTextureFn = DropTextureSlot;
         api->SetPanelOpenFn = PanelOpen;
         api->GetUiColorFn = UiColor;
         api->GetUiFontFn = UiFont;

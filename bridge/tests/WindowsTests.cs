@@ -902,6 +902,37 @@ public sealed partial class WindowsTests
         Assert.Equal((long)(uint)made, rig.Host.Calls.Last(c => c.Op == "ui.immediate.release").Args["id"].AsInt64());
     }
 
+    /// <summary>
+    /// A plugin's own picture (plugin API v104 CreateTexture, as RynthAi's map makes its pieces) reaches the host as
+    /// RGBA, and goes when the plugin lets it go: once, and only a picture a plugin made. Too big a one isn't made.
+    /// </summary>
+    [Fact]
+    public unsafe void A_plugins_own_picture_reaches_the_host_and_its_release_follows()
+    {
+        using var rig = new FacesRig("fakeai.dll", Array.Empty<string>());
+        var table = new BridgeTable();
+        rig.Windows.Fill(table, rig.Plugins);
+        var make = (delegate* unmanaged[Cdecl]<byte*, int, int, IntPtr>)table.Api->CreateTextureFn;
+        var drop = (delegate* unmanaged[Cdecl]<IntPtr, void>)table.Api->ReleaseTextureFn;
+        byte[] rgba = Enumerable.Range(0, 4 * 2 * 4).Select(i => (byte)i).ToArray();
+        IntPtr made;
+        fixed (byte* p = rgba)
+        {
+            made = make(p, 4, 2);
+            Assert.Equal(IntPtr.Zero, make(p, 4096, 4096));
+            Assert.Equal(IntPtr.Zero, make(p, 0, 2));
+        }
+        Assert.Equal(IntPtr.Zero, make(null, 4, 2));
+        var upload = rig.Host.Calls.Last(c => c.Op == "ui.immediate.texture").Args;
+        Assert.Equal((long)(uint)made, upload["id"].AsInt64());
+        Assert.Equal((4L, 2L), (upload["width"].AsInt64(), upload["height"].AsInt64()));
+        Assert.Equal(rgba, upload["pixels"].AsBytes().ToArray());
+        drop((IntPtr)ImGuiBridge.FontTexture);
+        drop(made);
+        drop(made);
+        Assert.Equal(new[] { (long)(uint)made }, rig.Host.Calls.Where(c => c.Op == "ui.immediate.release").Select(c => c.Args["id"].AsInt64()));
+    }
+
     // A span can't go through reflection's Invoke: the call goes through a delegate bound to the method.
     private delegate IntPtr CreateRgba(IntPtr device, int width, int height, ReadOnlySpan<byte> rgba);
 

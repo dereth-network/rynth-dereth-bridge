@@ -50,10 +50,12 @@ RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.LiveObjectIds
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetItemType(uint, out uint)	hand	InventoryModel.Batch.cs,InventoryModel.cs,ChatData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectAttribute(uint, uint, int, out uint)	hand	InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectDataIdProperty(uint, uint, out uint)	hand	ScriptIcons.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectDoubleProperty(uint, uint, out double)	hand	InventoryModel.WeaponSpecials.cs,InventoryModel.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectInstanceIdProperty(uint, uint, out uint)	hand	InventoryModel.cs,RangesSlideOut.cs
-RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectIntProperty(uint, uint, out int)	hand	InventoryModel.cs,ScriptIcons.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectIntProperty(uint, uint, out int)	hand	InventoryModel.WeaponSpecials.cs,InventoryModel.cs,ScriptIcons.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectName(uint, out string)	hand	InventoryModel.cs,ItemCountFace.cs,LootEditorFace.cs,ChatData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectOwnershipInfo(uint, out uint, out uint, out uint)	hand	ItemDragBridge.cs
+RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectStringProperty(uint, uint, out string)	hand	InventoryModel.WeaponSpecials.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetObjectWcid(uint, out uint)	hand	RangesSlideOut.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotAttackable(uint, out bool)	hand	RangesSlideOut.cs,SenseData.cs
 RynthCore.Engine.Compatibility.ClientObjectHooks	ClientObjectHooks.TryGetSnapshotItemType(uint, out uint)	hand	RadarFace.cs,RangesSlideOut.cs,SenseData.cs

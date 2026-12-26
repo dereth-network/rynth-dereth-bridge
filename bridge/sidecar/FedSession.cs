@@ -21,8 +21,8 @@
 //  (or, with none, from the positions it reported to the server).
 //
 //  The chat the plugins hear is the client's chat window, line by line. The host's own
-//  bridge also prints a line for the world model's transient notices and its refusals that
-//  carry only a code; the client prints those too, so its copy of each is dropped here.
+//  bridge also prints a line for the world model's transient notices, its refusals that carry
+//  only a code, and each evade; the client prints those too, so its copy of each is dropped here.
 //
 //  A game event may come with its ordered-event envelope or with its own type first; the world
 //  model is given the envelope either way (WithEnvelope).
@@ -70,6 +70,12 @@ public sealed class FedSession : GameSession
         World.TransientMessage += t => Derived(t);
         World.InventoryFailed += (_, code) => Derived(RetailErrorText.For(code));
         World.Error += (code, text) => { if (text.Length == 0) Derived(RetailErrorText.For(code)); };
+        World.Combat += c =>
+        {
+            if (c.Name.Length == 0) return;
+            if (c.EventType == WorldEvent.EvasionAttacker) Derived($"{c.Name} evaded your attack.");
+            else if (c.EventType == WorldEvent.EvasionDefender) Derived($"You evaded {c.Name}!");
+        };
     }
 
     // ── state ───────────────────────────────────────────────────────────────

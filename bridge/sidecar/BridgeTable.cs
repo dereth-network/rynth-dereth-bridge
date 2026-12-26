@@ -200,6 +200,7 @@ public sealed unsafe class HostSlots
         api->SetPanelOpenFn = api->PanelDragWithLastItemFn = api->SetPanelPopOutFn = api->PanelTextSizeFn = IntPtr.Zero;
         api->GetUiColorFn = api->GetUiFontFn = api->RenderSettingsDrawerFn = api->PanelScaleFn = IntPtr.Zero;
         api->UiSubmitFn = api->UiPollEventsFn = api->UiGetInfoFn = api->GetIconTextureFn = IntPtr.Zero;
+        api->CreateTextureFn = api->ReleaseTextureFn = IntPtr.Zero;
         api->GetAccountNameFn = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr>)&GetAccountName;
         api->GetViewportSizeFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int>)&GetViewportSize;
         api->WorldToScreenFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float*, float*, int>)&WorldToScreen;

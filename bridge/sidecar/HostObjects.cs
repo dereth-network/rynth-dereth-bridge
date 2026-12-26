@@ -264,6 +264,13 @@ public sealed class HostObjects : IClientObjects, IClientItems, IPlayerTraining
         return o != null && RynthCore.Headless.Host.Objects.ObjectProps.TryGetFloat(o, property, out value);
     }
 
+    public bool TryGetString(uint id, uint property, out string value)
+    {
+        value = string.Empty;
+        WorldObject? o = Find(id);
+        return o != null && RynthCore.Headless.Host.Objects.ObjectProps.TryGetString(o, property, out value);
+    }
+
     /// <summary>The player's own lists, from its description (the host keeps no other container's order).</summary>
     public bool TryGetOrder(uint container, bool packs, out uint[] ids)
     {

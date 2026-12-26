@@ -10,6 +10,7 @@ also = [
   # The inventory's model and its filter, which read the client through hooks the facade answers from the host.
   "Compatibility/InventoryModel.cs",
   "Compatibility/InventoryModel.Batch.cs",
+  "Compatibility/InventoryModel.WeaponSpecials.cs",
   "Compatibility/InventoryAttributeFilter.cs",
   "Compatibility/InventoryFilterFacts.cs",
   "Compatibility/VendorBuyMath.cs",

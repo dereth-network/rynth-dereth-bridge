@@ -36,6 +36,7 @@ namespace RynthCore.Faces
         int SpellIds(uint id, uint[] into);
         bool TryGetBool(uint id, uint property, out bool value);
         bool TryGetDouble(uint id, uint property, out double value);
+        bool TryGetString(uint id, uint property, out string value);
         /// <summary>The server's order of a container's items (or, with <paramref name="packs"/>, its packs).</summary>
         bool TryGetOrder(uint container, bool packs, out uint[] ids);
         string ServerName { get; }

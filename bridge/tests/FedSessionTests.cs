@@ -244,6 +244,26 @@ public class FedSessionTests
         Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
     }
 
+    /// <summary>RynthCore's host prints retail's line for an evade itself (2026.12.24.1), and RynthAi counts them: the
+    /// client's own copy isn't heard again.</summary>
+    [Theory]
+    [InlineData(0x01B3u, "Drudge Prowler evaded your attack.", 0x16)]
+    [InlineData(0x01B4u, "You evaded Drudge Prowler!", 0x15)]
+    public void An_evade_is_heard_once(uint evade, string line, int chatType)
+    {
+        var fx = new Fixture().FeedAll();
+        var ctx = new HostContext(fx.Fed, "rynthbot", null, null);
+        using var plugins = BridgeTable.Host(ctx, fx.Fed, out _);
+        _ = new HostBridge(ctx, plugins);
+        ctx.Events.Drain();
+        fx.Fed.Received(new WireWriter(40).U32(0xF7B0).U32(fx.Me).U32(9998).U32(evade).String16L("Drudge Prowler").ToArray());
+        fx.Fed.ChatLine((uint)chatType, line);
+        Assert.Equal(new PluginEvent.ChatWindowText(line, chatType), Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>()));
+        // The next evade is another line.
+        fx.Fed.ChatLine((uint)chatType, line);
+        Assert.Single(ctx.Events.Drain().OfType<PluginEvent.ChatWindowText>());
+    }
+
     [Fact]
     public void Without_place_facts_the_position_the_client_reported_places_the_player()
     {
