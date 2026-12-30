@@ -529,4 +529,25 @@ public unsafe class UnreachedSlotTests
         // No web panel: its entries are empty, which the SDK reads as an engine without one.
         Assert.False(new RynthCoreHost(*api).HasWebPanel);
     }
+
+    /// <summary>
+    /// What Dereth has no way to do is an empty entry, which the SDK reads as an engine without it: a filled one would
+    /// tell the plugin "sent" and nothing would be. RynthAi then asks for the Fellowship panel, RynthLua tells by name,
+    /// and the nav markers keep their old look.
+    /// </summary>
+    [Fact]
+    public void Fellowship_updates_tells_by_id_nav_meshes_and_held_chests_are_not_offered()
+    {
+        var (fx, ctx) = Host();
+        var host = new RynthCoreHost(*Bridged(fx, ctx, out _));
+        using var scope = ctx.Enter();
+        fx.Requests.Requests.Clear();
+        Assert.False(host.HasFellowshipUpdates);
+        Assert.False(host.HasSendTellById);
+        Assert.False(host.HasNav3DMesh);
+        Assert.False(host.HasHoldContainerOpen);
+        Assert.False(host.RequestFellowshipUpdates());
+        Assert.False(host.SendTellById(fx.Me, "hello"));
+        Assert.Empty(fx.Requests.Requests);
+    }
 }

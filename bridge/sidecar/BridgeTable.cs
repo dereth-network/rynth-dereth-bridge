@@ -23,6 +23,10 @@
 //      (GetPlayerPick), a creature's assessed attributes (GetCreatureAttributes), the game's
 //      pages (AcPanel), the camera (CameraAction), the world's light (SetAmbientLightFloor,
 //      GetAmbientLight) and the character's titles (GetCharacterTitles).
+//  Left empty, so that a plugin does what it did before them: RequestFellowshipUpdates and
+//  SendTellById, which RynthCore's host fills but Dereth's contract has no call for (RynthAi then asks
+//  for the Fellowship panel to be open, RynthLua tells by name), and Nav3DAddMesh and
+//  HoldContainerOpen, as in RynthCore's host.
 //  The windows (PluginWindows.Fill) answer the drawing entries: the theme, the fonts, the
 //  drawers, the icons, the panel entries, the script windows and the drops; the shortcut bar
 //  and keys (ShortcutsAndKeys.Fill) the toolbar's and bindings' five.
@@ -201,6 +205,8 @@ public sealed unsafe class HostSlots
         api->GetUiColorFn = api->GetUiFontFn = api->RenderSettingsDrawerFn = api->PanelScaleFn = IntPtr.Zero;
         api->UiSubmitFn = api->UiPollEventsFn = api->UiGetInfoFn = api->GetIconTextureFn = IntPtr.Zero;
         api->CreateTextureFn = api->ReleaseTextureFn = IntPtr.Zero;
+        // Game actions Dereth's contract has no call for: filled, they would answer "sent" and nothing would be.
+        api->RequestFellowshipUpdatesFn = api->SendTellByIdFn = IntPtr.Zero;
         api->GetAccountNameFn = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr>)&GetAccountName;
         api->GetViewportSizeFn = (IntPtr)(delegate* unmanaged[Cdecl]<uint*, uint*, int>)&GetViewportSize;
         api->WorldToScreenFn = (IntPtr)(delegate* unmanaged[Cdecl]<float, float, float, float*, float*, int>)&WorldToScreen;

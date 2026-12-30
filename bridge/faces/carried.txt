@@ -8,11 +8,12 @@ Compatibility/InventoryModel.Batch.cs	259	5d1c2f9300f3
 Compatibility/InventoryModel.WeaponSpecials.cs	37	5a42ae0d9943
 Compatibility/InventoryModel.cs	1452	f1f3ac79576f
 Compatibility/PlayerPicks.cs	125	c240003fa31e
+Compatibility/TellTarget.cs	27	7e0f8b4f06a2
 Compatibility/VendorBuyMath.cs	74	8f093c7f0075
 ImGui/CodeEditor.cs	296	06569a733a94
 ImGui/FontPixels.cs	24	6d8bad8c810b
 ImGui/IconSampling.cs	24	fc8e723a2513
-ImGui/ImGuiFonts.cs	889	b66c025082a3	rewritten
+ImGui/ImGuiFonts.cs	896	1dab9d97486d	rewritten
 ImGui/ImGuiTextFocus.cs	81	289ed19c9ebb
 ImGui/ItemDragBridge.cs	251	07eb4830e5e8
 ImGui/MonsterHud/HealthProbe.cs	194	b5a13c777030
@@ -34,7 +35,7 @@ ImGui/Panels/Classic/ClassicGearTab.cs	223	14ae94ab06ee
 ImGui/Panels/Classic/ClassicKit.cs	524	9ab6154262ec
 ImGui/Panels/Classic/ClassicLootTab.cs	211	295819b5dd76
 ImGui/Panels/Classic/ClassicMetaEdits.cs	63	d394d30ed5cb
-ImGui/Panels/Classic/ClassicMetaTab.cs	294	49c38722926b
+ImGui/Panels/Classic/ClassicMetaTab.cs	316	cd2e0cca9a0a
 ImGui/Panels/Classic/ClassicMonstersTab.cs	265	e9c4f5d8084f
 ImGui/Panels/Classic/ClassicOptionsTab.cs	277	3a2a556bd8c6
 ImGui/Panels/Classic/ClassicProfilesTab.cs	136	5913d74f7af7
@@ -43,7 +44,7 @@ ImGui/Panels/Classic/ClassicSettings.cs	235	0768c6e8fe6c
 ImGui/Panels/Classic/ClassicTuningTab.cs	320	c93f4e696120
 ImGui/Panels/Classic/ClassicVitalsTab.cs	193	d1d272b35261
 ImGui/Panels/DamageDetailFace.cs	621	abc12a02f642
-ImGui/Panels/DamageFace.cs	1714	edd00187bfc5
+ImGui/Panels/DamageFace.cs	1765	3e3c1c8c324f
 ImGui/Panels/DashboardDrawers.cs	491	3401d0d2f974
 ImGui/Panels/DungeonMapFace.cs	1310	c9394489ac5d	rewritten
 ImGui/Panels/FaceKit.cs	425	409bd1da188f
@@ -63,7 +64,7 @@ ImGui/Panels/LuaFace.cs	602	761d829dccde
 ImGui/Panels/MapProjection.cs	78	7c27dc58df8b
 ImGui/Panels/MarkerStyleEditor.cs	74	a1dc826c46cc
 ImGui/Panels/MetaFace.Editor.cs	915	69f55146f6b5
-ImGui/Panels/MetaFace.List.cs	1073	206449448bf2
+ImGui/Panels/MetaFace.List.cs	1083	b85868857b05
 ImGui/Panels/MetaFace.RuleWindow.cs	92	a3de91162cb6
 ImGui/Panels/MetaFace.Schedule.cs	457	b0b6fa541744
 ImGui/Panels/MetaFace.cs	1110	5f277a62de2f
@@ -81,7 +82,7 @@ ImGui/Panels/RadarWheel.cs	39	81f858490d0e
 ImGui/Panels/RangesSlideOut.cs	514	0fc8004d0a15
 ImGui/Panels/RynthAiFace.Drawers.cs	285	3847b8603526
 ImGui/Panels/RynthNavArrowFace.cs	439	4ef41a9a5d93
-ImGui/Panels/RynthNavFace.cs	1354	c0814aaadcf8
+ImGui/Panels/RynthNavFace.cs	1367	e49761a518b3
 ImGui/Panels/ScriptWindowFace.cs	117	a4777057c2f6
 ImGui/Panels/SenseFace.cs	912	fbca925ef20c
 ImGui/Panels/SettingsDrawerBodies.cs	150	fdb4e7f00ffc
@@ -118,7 +119,7 @@ UI/Data/CharactersModel.cs	308	a654370ed367
 UI/Data/ChatClickOff.cs	24	26427432ca1a
 UI/Data/ChatCompact.cs	240	83bdd73f81d1
 UI/Data/ChatCoords.cs	114	2e39d0ee3902
-UI/Data/ChatData.cs	1860	cad90f8c41ad	rewritten
+UI/Data/ChatData.cs	1860	16d5abe9154f	rewritten
 UI/Data/ChatFilterPresets.cs	294	be50e916e3f4
 UI/Data/ChatHistory.cs	160	c4111d3881df
 UI/Data/ChatInputLine.cs	165	ddc09dffc53e
@@ -138,6 +139,7 @@ UI/Data/ChatTellTarget.cs	111	8648ade46bc3
 UI/Data/ChatTextSelection.cs	141	ad9fc482fb5f
 UI/Data/ChatWindows.cs	152	846b8e51e6c6
 UI/Data/DamageData.cs	880	471d0b079fdb
+UI/Data/DamageRowFilter.cs	95	3321a9d3f1b8
 UI/Data/DamageRowStats.cs	214	a5d9c675d68a
 UI/Data/DefaultSpellShapes.cs	182	427d5e8cb6bd
 UI/Data/DungeonMapMath.cs	179	734cb7281b57
@@ -153,7 +155,7 @@ UI/Data/LootProfilePick.cs	39	1299d2b60872
 UI/Data/LuaData.cs	155	fd7b5937294a
 UI/Data/LuaLiveReload.cs	29	206bc21a8d84
 UI/Data/MetaData.cs	531	c76baf9f0e7d
-UI/Data/MetaEditing.cs	376	6363ad8bbd8c
+UI/Data/MetaEditing.cs	404	47a86bd1f4b1
 UI/Data/MetaLocation.cs	42	ae6de1743766
 UI/Data/MetaRowText.cs	486	ca223608a133
 UI/Data/MetaRuleDraft.cs	325	f3d93e97eb8a
@@ -171,14 +173,14 @@ UI/Data/RadarSnapshotJson.cs	151	7bf7f5374291
 UI/Data/RynthNavAtlas.cs	211	d87ec94d8251
 UI/Data/RynthNavAtlasData.cs	254	15863e92d846
 UI/Data/RynthNavAtlasRecalls.cs	79	7a8b41228290
-UI/Data/RynthNavData.cs	696	1ac7b7103d8e
+UI/Data/RynthNavData.cs	701	9f793de1aeec
 UI/Data/RynthNavLearnedVendors.cs	95	5de58a2604e7
 UI/Data/RynthSortData.cs	95	db3e2330ed9c
 UI/Data/SearchPick.cs	91	f126be0517a3
 UI/Data/SenseData.cs	700	0d6614e5207c	rewritten
 UI/Data/SenseModel.cs	590	fddde9cc992e
-UI/Data/SettingsData.cs	705	0e24fcfb3cfd
-UI/Data/SettingsSchema.cs	1678	ee47ba865a26
+UI/Data/SettingsData.cs	709	da8399c33685
+UI/Data/SettingsSchema.cs	1690	8dd3adeeb534
 UI/Data/SettingsSearch.cs	171	12191d71a83c
 UI/Data/SharedFileWatch.cs	57	1e594db9f6e3
 UI/Data/SpellBarModel.cs	154	1655ee92942a
